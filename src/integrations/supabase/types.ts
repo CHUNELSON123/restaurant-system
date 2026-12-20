@@ -338,6 +338,7 @@ export type Database = {
           full_name: string
           id: string
           is_active: boolean
+          language: string
           restaurant_id: string
           updated_at: string
         }
@@ -347,6 +348,7 @@ export type Database = {
           full_name: string
           id: string
           is_active?: boolean
+          language?: string
           restaurant_id: string
           updated_at?: string
         }
@@ -355,6 +357,7 @@ export type Database = {
           full_name?: string
           id?: string
           is_active?: boolean
+          language?: string
           restaurant_id?: string
           updated_at?: string
         }
@@ -491,6 +494,7 @@ export type Database = {
         Args: { _order_id: string }
         Returns: undefined
       }
+      set_my_language: { Args: { _language: string }; Returns: undefined }
     }
     Enums: {
       app_role: "owner" | "waiter" | "kitchen_staff"
