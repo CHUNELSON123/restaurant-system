@@ -15,4 +15,5 @@
 - [ ] Build Waiter order creation, payment confirmation, item additions/removals, and order history.
 - [ ] Build the Kitchen Staff item queue and per-item preparation actions.
 - [ ] Test Owner, Waiter, and Kitchen Staff RLS with separate accounts.
-- [ ] Complete sales reports and end-to-end acceptance testing.
+- [x] Build owner sales reports for recorded payments, refunds, payment methods, paid orders and top paid menu items.
+- [ ] Complete end-to-end acceptance testing with separate Owner, Waiter and Kitchen Staff accounts.
