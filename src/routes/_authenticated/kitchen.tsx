@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AlertTriangle, ChefHat, Clock3, RefreshCw } from "lucide-react";
@@ -15,6 +16,8 @@ import { useStaff } from "@/hooks/use-staff";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { canAccess } from "@/lib/navigation";
+
+const db = supabase as unknown as SupabaseClient;
 
 type ItemStatus = "awaiting_payment" | "submitted" | "preparing" | "ready" | "issue_reported" | "served" | "cancelled";
 interface Order {
@@ -66,7 +69,7 @@ function KitchenPage() {
     queryKey,
     refetchInterval: 12000,
     queryFn: async () => {
-      const itemResult = await supabase
+      const itemResult = await db
         .from("order_items")
         .select("*")
         .eq("restaurant_id", staff.restaurant.id)
@@ -79,12 +82,12 @@ function KitchenPage() {
       if (!orderIds.length) return { orders: [], items, tables: [] } satisfies Queue;
 
       const [orderResult, tableResult] = await Promise.all([
-        supabase
+        db
           .from("orders")
           .select("id,restaurant_id,dining_table_id,status,created_at,submitted_at")
           .eq("restaurant_id", staff.restaurant.id)
           .in("id", orderIds),
-        supabase.from("dining_tables").select("id,label").eq("restaurant_id", staff.restaurant.id),
+        db.from("dining_tables").select("id,label").eq("restaurant_id", staff.restaurant.id),
       ]);
       if (orderResult.error) throw orderResult.error;
       if (tableResult.error) throw tableResult.error;
@@ -110,7 +113,7 @@ function KitchenPage() {
 
   const updateStatus = useMutation({
     mutationFn: async (input: { id: string; status: ItemStatus; note?: string }) => {
-      const { error } = await supabase.rpc("set_order_item_kitchen_status", {
+      const { error } = await db.rpc("set_order_item_kitchen_status", {
         _order_item_id: input.id,
         _status: input.status,
         _kitchen_note: input.note ?? null,
