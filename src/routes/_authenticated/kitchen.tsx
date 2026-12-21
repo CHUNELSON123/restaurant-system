@@ -38,7 +38,6 @@ interface Item {
   kitchen_status: ItemStatus;
   is_paid: boolean;
   kitchen_note: string | null;
-  menu_image_url: string | null;
   created_at: string;
 }
 interface DiningTable { id: string; label: string }
