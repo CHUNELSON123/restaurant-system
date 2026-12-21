@@ -17,14 +17,14 @@ export interface NavItem {
   roles: readonly AppRole[];
 }
 
-// The database enforces the same permissions; this list only decides what each role is shown.
+// These are navigation conveniences. The database independently enforces the same role boundaries.
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/dashboard", labelKey: "nav.dashboard", roles: ["owner", "waiter", "kitchen_staff"] },
   { to: "/orders", labelKey: "nav.orders", descriptionKey: "desc.orders", roles: ["owner", "waiter"] },
-  { to: "/kitchen", labelKey: "nav.kitchen", descriptionKey: "desc.kitchen", roles: ["owner", "kitchen_staff"] },
-  { to: "/payments", labelKey: "nav.payments", descriptionKey: "desc.payments", roles: ["owner", "waiter"] },
+  { to: "/kitchen", labelKey: "nav.kitchen", descriptionKey: "desc.kitchen", roles: ["kitchen_staff"] },
+  { to: "/payments", labelKey: "nav.payments", descriptionKey: "desc.payments", roles: ["owner"] },
   { to: "/tables", labelKey: "nav.tables", descriptionKey: "desc.tables", roles: ["owner"] },
-  { to: "/menu", labelKey: "nav.menu", descriptionKey: "desc.menu", roles: ["owner"] },
+  { to: "/menu", labelKey: "nav.menu", descriptionKey: "desc.menu", roles: ["owner", "waiter"] },
   { to: "/staff", labelKey: "nav.staff", descriptionKey: "desc.staff", roles: ["owner"] },
 ];
 
