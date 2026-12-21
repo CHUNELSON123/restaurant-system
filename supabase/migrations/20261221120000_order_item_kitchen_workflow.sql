@@ -515,7 +515,7 @@ begin
   _is_waiter := public.has_role(auth.uid(), 'waiter');
   _is_kitchen_staff := public.has_role(auth.uid(), 'kitchen_staff');
 
-  if _is_kitchen_staff and not _is_owner then
+  if _is_kitchen_staff or _is_owner then
     if not old.is_paid then
       raise exception 'Kitchen staff cannot update an unpaid item';
     end if;
@@ -529,8 +529,12 @@ begin
         or (old.kitchen_status = 'preparing' and new.kitchen_status in ('ready', 'issue_reported'))
         or (old.kitchen_status = 'ready' and new.kitchen_status = 'issue_reported')
         or (old.kitchen_status = 'issue_reported' and new.kitchen_status in ('preparing', 'ready'))
+        or (_is_owner and old.kitchen_status = 'ready' and new.kitchen_status = 'served')
       ) then
         raise exception 'Invalid kitchen item status transition';
+      end if;
+      if _is_owner and old.kitchen_status = 'ready' and new.kitchen_status = 'served' then
+        new.served_at := now();
       end if;
       if new.kitchen_status = 'issue_reported'
          and length(btrim(coalesce(new.kitchen_note, ''))) = 0 then
