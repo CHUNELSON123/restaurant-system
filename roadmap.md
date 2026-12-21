@@ -7,3 +7,12 @@
 - [ ] First restaurant and owner account (waits on the user: created once in Supabase)
 - [ ] Public sign-ups switched off in Supabase Auth settings (waits on the user)
 - [ ] Signed-in screens and database rules exercised with real accounts (waits on the first owner account)
+
+## Next implementation stages
+
+- [ ] Review and apply the per-item kitchen workflow migration in a disposable Supabase project, then apply to the demo project after validation.
+- [ ] Regenerate Supabase TypeScript types after the new schema is applied.
+- [ ] Build Waiter order creation, payment confirmation, item additions/removals, and order history.
+- [ ] Build the Kitchen Staff item queue and per-item preparation actions.
+- [ ] Test Owner, Waiter, and Kitchen Staff RLS with separate accounts.
+- [ ] Complete sales reports and end-to-end acceptance testing.

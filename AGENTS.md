@@ -15,8 +15,8 @@ Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
 connected, `send_message` asks Lovable to do it; otherwise ask the user to
 use the editor.
 
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
+- **Database migrations.** Add schema changes as new, additive files in `supabase/migrations/` on a dedicated feature branch and submit them for review in a pull request. Never edit an already-merged migration or drop/recreate existing application tables to implement a feature. Do not apply migrations to the connected live Supabase project without the user's explicit instruction; the user applies reviewed migrations after taking a backup.
+- **Generated files.** Do not hand-edit generated Supabase types. After a reviewed migration is applied, regenerate `src/integrations/supabase/types.ts` with the Supabase CLI and commit the generated result.
 - **Generated files.** Do not edit a file whose header says it is automatically
   generated.
 - **AI gateway.** Keep model calls on Lovable's gateway, and keep

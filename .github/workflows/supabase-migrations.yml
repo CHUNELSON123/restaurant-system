@@ -1,0 +1,44 @@
+name: Supabase migration validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/config.toml"
+      - ".github/workflows/supabase-migrations.yml"
+  push:
+    branches:
+      - main
+      - "assistant/**"
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/config.toml"
+      - ".github/workflows/supabase-migrations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Apply migrations to disposable local Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase
+        run: supabase start -x studio,imgproxy,edge-runtime,vector,analytics
+
+      - name: Reset local database and apply every migration
+        run: supabase db reset --local
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
