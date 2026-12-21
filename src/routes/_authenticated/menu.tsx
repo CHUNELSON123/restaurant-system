@@ -248,14 +248,12 @@ function MenuPage() {
                         <Switch checked={item.is_active} disabled={setActivation.isPending} onCheckedChange={(active) => setActivation.mutate({ id: item.id, active })} aria-label={t("menu.activation") + ": " + item.name} />
                         <span className="text-sm">{item.is_active ? t("menu.active") : t("menu.inactive")}</span>
                       </div>
-                      <Badge variant={item.is_active ? "default" : "secondary"}>{item.is_active ? t("menu.active") : t("menu.inactive")}</Badge>
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <Switch checked={item.is_available} disabled={!item.is_active || setAvailability.isPending} onCheckedChange={(available) => setAvailability.mutate({ id: item.id, available })} aria-label={t("menu.availability") + ": " + item.name} />
                         <span className="text-sm">{item.is_available ? t("menu.available") : t("menu.unavailable")}</span>
                       </div>
-                      <Badge variant={item.is_active && item.is_available ? "default" : "secondary"}>{item.is_active && item.is_available ? t("menu.selectable") : t("menu.notSelectable")}</Badge>
                     </div>
                     <div className="flex justify-end border-t border-border pt-2">
                       <Button variant="outline" size="sm" onClick={() => openEditDialog(item)}><Pencil />{t("menu.edit")}</Button>
