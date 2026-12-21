@@ -22,13 +22,17 @@ describe("role-based navigation", () => {
       "/tables",
       "/menu",
       "/staff",
+      "/reports",
     ]);
   });
 
-  it("keeps staff management to owners", () => {
+  it("keeps staff management and reports to owners", () => {
     expect(canAccess("owner", "/staff")).toBe(true);
     expect(canAccess("waiter", "/staff")).toBe(false);
     expect(canAccess("kitchen_staff", "/staff")).toBe(false);
+    expect(canAccess("owner", "/reports")).toBe(true);
+    expect(canAccess("waiter", "/reports")).toBe(false);
+    expect(canAccess("kitchen_staff", "/reports")).toBe(false);
   });
 
   it("keeps kitchen staff out of orders and payments screens", () => {
