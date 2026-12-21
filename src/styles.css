@@ -77,7 +77,7 @@
 }
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --background: oklch(0.985 0.008 85);
   --foreground: oklch(0.22 0.03 160);
   --card: oklch(1 0 0);
@@ -157,5 +157,16 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button, input, textarea, select {
+    font: inherit;
+  }
+
+  ::selection {
+    background: oklch(0.88 0.08 155);
+    color: oklch(0.22 0.03 160);
   }
 }

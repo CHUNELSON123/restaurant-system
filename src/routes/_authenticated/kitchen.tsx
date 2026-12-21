@@ -2,13 +2,12 @@ import { useMemo, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { AlertTriangle, ChefHat, Clock3, RefreshCw } from "lucide-react";
+import { AlertTriangle, ChefHat, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +31,8 @@ interface Item {
   id: string;
   order_id: string;
   item_name: string;
+  menu_item_id: string | null;
+  menu_image_url: string | null;
   quantity: number;
   notes: string | null;
   kitchen_status: ItemStatus;
@@ -91,9 +92,20 @@ function KitchenPage() {
       ]);
       if (orderResult.error) throw orderResult.error;
       if (tableResult.error) throw tableResult.error;
+
+      const menuItemIds = [...new Set(items.map((item) => item.menu_item_id).filter((id): id is string => Boolean(id)))];
+      const imageResult = menuItemIds.length
+        ? await db.from("menu_items").select("id,image_url").eq("restaurant_id", staff.restaurant.id).in("id", menuItemIds)
+        : { data: [], error: null };
+      if (imageResult.error) throw imageResult.error;
+      const imagesByMenuId = new Map((imageResult.data ?? []).map((menuItem) => [menuItem.id, menuItem.image_url]));
+
       return {
         orders: (orderResult.data ?? []) as unknown as Order[],
-        items,
+        items: items.map((item) => ({
+          ...item,
+          menu_image_url: imagesByMenuId.get(item.menu_item_id ?? "") ?? null,
+        })),
         tables: (tableResult.data ?? []) as DiningTable[],
       } satisfies Queue;
     },
@@ -101,16 +113,6 @@ function KitchenPage() {
 
   const queue = queueQuery.data ?? { orders: [], items: [], tables: [] };
   const tableLabels = useMemo(() => new Map(queue.tables.map((table) => [table.id, table.label])), [queue.tables]);
-  const itemsByOrder = useMemo(() => {
-    const grouped = new Map<string, Item[]>();
-    for (const item of queue.items) {
-      const items = grouped.get(item.order_id) ?? [];
-      items.push(item);
-      grouped.set(item.order_id, items);
-    }
-    return grouped;
-  }, [queue.items]);
-
   const updateStatus = useMutation({
     mutationFn: async (input: { id: string; status: ItemStatus; note?: string }) => {
       const { error } = await db.rpc("set_order_item_kitchen_status", {
@@ -146,10 +148,7 @@ function KitchenPage() {
     ready: ["ready"],
   };
   const currentItems = queue.items.filter((item) => tabItems[activeTab].includes(item.kitchen_status));
-  const currentOrderIds = new Set(currentItems.map((item) => item.order_id));
-  const currentOrders = queue.orders
-    .filter((order) => currentOrderIds.has(order.id))
-    .sort((a, b) => (a.submitted_at ?? a.created_at).localeCompare(b.submitted_at ?? b.created_at));
+  const orderById = new Map(queue.orders.map((order) => [order.id, order]));
 
   return (
     <>
@@ -159,101 +158,106 @@ function KitchenPage() {
         action={<Button variant="outline" size="lg" onClick={() => void queueQuery.refetch()} disabled={queueQuery.isFetching}><RefreshCw />{t("kitchen.refresh")}</Button>}
       />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <Metric icon={ChefHat} label={t("kitchen.incomingTab")} value={submittedCount} active={activeTab === "incoming"} onClick={() => setActiveTab("incoming")} />
-        <Metric icon={Clock3} label={t("kitchen.preparingTab")} value={preparingCount} active={activeTab === "preparing"} onClick={() => setActiveTab("preparing")} />
-        <Metric icon={ChefHat} label={t("kitchen.readyTab")} value={readyCount} active={activeTab === "ready"} onClick={() => setActiveTab("ready")} />
-      </div>
-
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label={t("kitchen.queueTabs")}>
+      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label={t("kitchen.queueTabs")}>
         {([
           ["incoming", t("kitchen.incomingTab"), submittedCount],
           ["preparing", t("kitchen.preparingTab"), preparingCount],
           ["ready", t("kitchen.readyTab"), readyCount],
         ] as const).map(([tab, label, count]) => (
-          <Button
+          <button
             key={tab}
+            type="button"
             role="tab"
             aria-selected={activeTab === tab}
-            variant={activeTab === tab ? "default" : "outline"}
-            size="lg"
-            className="min-h-11"
             onClick={() => setActiveTab(tab)}
+            className={"inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors " +
+              (activeTab === tab ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-muted")}
           >
-            {label}<Badge variant={activeTab === tab ? "secondary" : "outline"}>{count}</Badge>
-          </Button>
+            {label}
+            <span className={"min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs tabular-nums " +
+              (activeTab === tab ? "bg-primary-foreground/15 text-primary-foreground" : "bg-muted text-muted-foreground")}>{count}</span>
+          </button>
         ))}
       </div>
 
       {queueQuery.isError ? (
-        <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">{t("common.error")}</div>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
+          <span>{t("common.error")}</span>
+          <Button variant="outline" size="sm" onClick={() => void queueQuery.refetch()}>{t("common.retry")}</Button>
+        </div>
       ) : null}
 
       {queueQuery.isPending ? (
-        <div className="rounded-lg border border-border bg-card p-10 text-center text-sm text-muted-foreground">{t("common.loading")}</div>
-      ) : currentOrders.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-card px-6 py-16 text-center">
-          <ChefHat className="mx-auto mb-3 size-10 text-muted-foreground" />
-          <h2 className="font-display text-lg font-semibold">{t("kitchen.emptyTab")}</h2>
+        <div className="rounded-xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">{t("common.loading")}</div>
+      ) : currentItems.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
+          <ChefHat className="mx-auto mb-3 size-9 text-muted-foreground" />
+          <h2 className="font-display text-base font-semibold">{t("kitchen.emptyTab")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{t("kitchen.emptyTabHint")}</p>
         </div>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {currentOrders.map((order) => (
-            <Card key={order.id}>
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <CardTitle className="font-display text-lg">{t("kitchen.order")} #{order.id.slice(0, 8).toUpperCase()}</CardTitle>
-                    <CardDescription className="mt-1">
-                      {tableLabels.get(order.dining_table_id ?? "") ?? t("kitchen.tableUnknown")}
-                      {" · "}{t("kitchen.receivedAt")} {formatTime(order.submitted_at ?? order.created_at, lang)}
-                    </CardDescription>
+        <div className="grid gap-3 xl:grid-cols-2">
+          {currentItems.map((item) => {
+            const order = orderById.get(item.order_id);
+            const orderTime = order?.submitted_at ?? order?.created_at ?? item.created_at;
+            return (
+              <article key={item.id} className="flex min-w-0 gap-3 rounded-xl border border-border bg-card p-3 sm:gap-4 sm:p-4">
+                <div className="relative size-24 shrink-0 overflow-hidden rounded-lg bg-muted sm:size-28">
+                  <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
+                    <ChefHat className="size-7" />
                   </div>
-                  <Badge variant="secondary">{t(msg("orders.status." + order.status))}</Badge>
+                  {item.menu_image_url ? (
+                    <img
+                      src={item.menu_image_url}
+                      alt={item.item_name}
+                      loading="lazy"
+                      className="absolute inset-0 size-full object-cover"
+                      onError={(event) => event.currentTarget.classList.add("hidden")}
+                    />
+                  ) : null}
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {(itemsByOrder.get(order.id) ?? [])
-                  .filter((item) => tabItems[activeTab].includes(item.kitchen_status))
-                  .map((item) => (
-                    <div key={item.id} className="rounded-lg border border-border p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-lg font-semibold">{item.quantity} × {item.item_name}</p>
-                          {item.notes ? <p className="mt-1 text-sm text-muted-foreground">{t("kitchen.waiterNote")}: {item.notes}</p> : null}
-                          {item.kitchen_note ? <p className="mt-1 text-sm text-destructive">{t("kitchen.kitchenNote")}: {item.kitchen_note}</p> : null}
-                        </div>
-                        <Badge variant={item.kitchen_status === "issue_reported" ? "destructive" : item.kitchen_status === "ready" ? "default" : "secondary"}>
-                          {t(msg("orders.itemStatus." + item.kitchen_status))}
-                        </Badge>
-                      </div>
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {item.kitchen_status === "submitted" ? (
-                          <Button size="lg" className="min-h-11" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "preparing" })}>{t("kitchen.startPreparing")}</Button>
-                        ) : null}
-                        {item.kitchen_status === "preparing" ? (
-                          <Button size="lg" className="min-h-11" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "ready" })}>{t("kitchen.markReady")}</Button>
-                        ) : null}
-                        {item.kitchen_status === "issue_reported" ? (
-                          <>
-                            <Button size="lg" variant="outline" className="min-h-11" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "preparing" })}>{t("kitchen.resumePreparing")}</Button>
-                            <Button size="lg" className="min-h-11" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "ready" })}>{t("kitchen.markReady")}</Button>
-                          </>
-                        ) : null}
-                        {activeTab !== "ready" ? (
-                          <Button size="lg" variant="outline" className="min-h-11" onClick={() => { setIssueItem(item); setIssueNote(""); }}>
-                            <AlertTriangle />{t("kitchen.reportIssue")}
-                          </Button>
-                        ) : (
-                          <p className="self-center text-sm text-muted-foreground">{t("kitchen.waitingForWaiter")}</p>
-                        )}
-                      </div>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h2 className="text-base font-semibold leading-snug">{item.item_name}</h2>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t("kitchen.order")} #{item.order_id.slice(0, 8).toUpperCase()}
+                      </p>
                     </div>
-                  ))}
-              </CardContent>
-            </Card>
-          ))}
+                    <Badge variant="secondary" className="shrink-0">× {item.quantity}</Badge>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2 text-sm">
+                    <span className="font-medium">{tableLabels.get(order?.dining_table_id ?? "") ?? t("kitchen.tableUnknown")}</span>
+                    <span className="text-muted-foreground">·</span>
+                    <span className="text-xs text-muted-foreground">{formatTime(orderTime, lang)}</span>
+                  </div>
+                  {item.notes ? <p className="mt-2 text-sm text-muted-foreground">{t("kitchen.waiterNote")}: {item.notes}</p> : null}
+                  {item.kitchen_note ? <p className="mt-2 rounded-md bg-destructive/5 px-2 py-1.5 text-sm text-destructive">{t("kitchen.kitchenNote")}: {item.kitchen_note}</p> : null}
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+                    {item.kitchen_status === "submitted" ? (
+                      <Button size="sm" className="min-h-9" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "preparing" })}>{t("kitchen.startPreparing")}</Button>
+                    ) : null}
+                    {item.kitchen_status === "preparing" ? (
+                      <Button size="sm" className="min-h-9" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "ready" })}>{t("kitchen.markReady")}</Button>
+                    ) : null}
+                    {item.kitchen_status === "issue_reported" ? (
+                      <>
+                        <Button size="sm" variant="outline" className="min-h-9" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "preparing" })}>{t("kitchen.resumePreparing")}</Button>
+                        <Button size="sm" className="min-h-9" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "ready" })}>{t("kitchen.markReady")}</Button>
+                      </>
+                    ) : null}
+                    {activeTab !== "ready" ? (
+                      <Button size="sm" variant="ghost" className="min-h-9" disabled={updateStatus.isPending} onClick={() => { setIssueItem(item); setIssueNote(""); }}>
+                        <AlertTriangle />{t("kitchen.reportIssue")}
+                      </Button>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">{t("kitchen.waitingForWaiter")}</p>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
@@ -273,28 +277,3 @@ function KitchenPage() {
   );
 }
 
-function Metric({
-  icon: Icon,
-  label,
-  value,
-  active,
-  onClick,
-}: {
-  icon: typeof ChefHat;
-  label: string;
-  value: number;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button type="button" onClick={onClick} className={"rounded-xl text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring " + (active ? "ring-2 ring-primary" : "")}>
-      <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-          <Icon className="size-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent><p className="font-display text-2xl font-semibold">{value}</p></CardContent>
-      </Card>
-    </button>
-  );
-}

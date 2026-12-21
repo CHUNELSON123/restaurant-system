@@ -71,6 +71,7 @@ function OrdersPage() {
   const [addQty, setAddQty] = useState("1");
   const [addNotes, setAddNotes] = useState("");
   const [payTarget, setPayTarget] = useState<{ changeId: string | null; due: number } | null>(null);
+  const [openPaymentWhenLoaded, setOpenPaymentWhenLoaded] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [payMethod, setPayMethod] = useState<Method>("cash");
   const [provider, setProvider] = useState<Provider>("mtn");
@@ -309,6 +310,17 @@ function OrdersPage() {
     setProvider(details?.payments[0]?.mobile_money_provider ?? "mtn");
     setPayAmount(String(due)); setReference(""); setPayTarget({ changeId, due });
   }
+  useEffect(() => {
+    if (!openPaymentWhenLoaded || !details || details.order.id !== selectedId) return;
+    if (details.order.status === "awaiting_payment" && initialDue > 0) {
+      setPayMethod(details.payments[0]?.method ?? "cash");
+      setProvider(details.payments[0]?.mobile_money_provider ?? "mtn");
+      setPayAmount(String(initialDue));
+      setReference("");
+      setPayTarget({ changeId: null, due: initialDue });
+    }
+    setOpenPaymentWhenLoaded(false);
+  }, [details, initialDue, openPaymentWhenLoaded, selectedId]);
   const closed = details ? ["served", "cancelled"].includes(details.order.status) : true;
   const canCancel = Boolean(
     details &&
@@ -336,7 +348,16 @@ function OrdersPage() {
         {ordersQuery.isPending ? <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">{t("common.loading")}</TableCell></TableRow>
         : ordersQuery.isError ? <TableRow><TableCell colSpan={7} className="py-10 text-center text-destructive">{t("common.error")}</TableCell></TableRow>
         : filtered.length === 0 ? <TableRow><TableCell colSpan={7} className="py-12 text-center"><p className="font-medium">{t("orders.empty")}</p><p className="mt-1 text-sm text-muted-foreground">{t("orders.emptyHint")}</p></TableCell></TableRow>
-        : filtered.map((o) => <TableRow key={o.id}><TableCell className="font-mono text-xs">#{o.id.slice(0, 8).toUpperCase()}</TableCell><TableCell>{tableLabels.get(o.dining_table_id ?? "") ?? "—"}</TableCell><TableCell className="whitespace-nowrap text-sm">{dateTime(o.created_at, lang)}</TableCell><TableCell><Badge variant={statusVariant(o.status)}>{t(msg("orders.status." + o.status))}</Badge></TableCell><TableCell><Badge variant={statusVariant(o.payment_status)}>{t(msg("orders.payment." + o.payment_status))}</Badge></TableCell><TableCell className="text-right font-semibold">{money(o.total_amount, staff.restaurant.currency)}</TableCell><TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => setSelectedId(o.id)}><Eye className="size-3" />{t("orders.view")}</Button></TableCell></TableRow>)}
+        : filtered.map((o) => <TableRow key={o.id}><TableCell className="font-mono text-xs">#{o.id.slice(0, 8).toUpperCase()}</TableCell><TableCell>{tableLabels.get(o.dining_table_id ?? "") ?? "—"}</TableCell><TableCell className="whitespace-nowrap text-sm">{dateTime(o.created_at, lang)}</TableCell><TableCell><Badge variant={statusVariant(o.status)}>{t(msg("orders.status." + o.status))}</Badge></TableCell><TableCell><Badge variant={statusVariant(o.payment_status)}>{t(msg("orders.payment." + o.payment_status))}</Badge></TableCell><TableCell className="text-right font-semibold">{money(o.total_amount, staff.restaurant.currency)}</TableCell><TableCell className="text-right">
+  <div className="flex flex-wrap justify-end gap-2">
+    {isWaiter && o.status === "awaiting_payment" ? (
+      <Button size="sm" onClick={() => { setSelectedId(o.id); setOpenPaymentWhenLoaded(true); }}>
+        <Wallet className="size-3" />{t("orders.confirmPayment")}
+      </Button>
+    ) : null}
+    <Button size="sm" variant="outline" onClick={() => setSelectedId(o.id)}><Eye className="size-3" />{t("orders.view")}</Button>
+  </div>
+</TableCell></TableRow>)}
       </TableBody></Table>
     </div>
 
@@ -443,15 +464,15 @@ function OrdersPage() {
       </DialogContent>
     </Dialog>
 
-    <Dialog open={Boolean(selectedId)} onOpenChange={(open) => !open ? setSelectedId(null) : undefined}><DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+    <Dialog open={Boolean(selectedId)} onOpenChange={(open) => { if (!open) { setSelectedId(null); setOpenPaymentWhenLoaded(false); } }}><DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
       {detailQuery.isPending ? <p className="p-8 text-center text-muted-foreground">{t("common.loading")}</p> : detailQuery.isError || !details ? <p className="p-8 text-center text-destructive">{t("common.error")}</p> : <>
         <DialogHeader><DialogTitle>{t("orders.order")} #{details.order.id.slice(0, 8).toUpperCase()}</DialogTitle><DialogDescription>{tableLabels.get(details.order.dining_table_id ?? "") ?? "—"} · {dateTime(details.order.created_at, lang)}</DialogDescription></DialogHeader>
         <div className="flex flex-wrap gap-2"><Badge variant={statusVariant(details.order.status)}>{t(msg("orders.status." + details.order.status))}</Badge><Badge variant={statusVariant(details.order.payment_status)}>{t(msg("orders.payment." + details.order.payment_status))}</Badge></div>
         <section className="space-y-3"><div className="flex items-center justify-between"><h3 className="font-display font-semibold">{t("orders.items")}</h3><p className="font-display text-lg font-semibold">{money(details.order.total_amount, staff.restaurant.currency)}</p></div><div className="divide-y divide-border rounded-lg border border-border">{details.items.length === 0 ? <p className="p-4 text-sm text-muted-foreground">{t("orders.noItems")}</p> : details.items.map((item) => <OrderItemLine key={item.id} item={item} currency={staff.restaurant.currency} t={t} canEdit={isWaiter && !closed} onQuantity={(quantity) => updateQuantity.mutate({ id: item.id, quantity })} onRemove={() => removeItem.mutate(item)} onServe={() => serveItem.mutate(item.id)} busy={updateQuantity.isPending || removeItem.isPending || serveItem.isPending} />)}</div></section>
         {isWaiter && !closed ? <section className="space-y-3 rounded-lg border border-border p-4"><h3 className="font-semibold">{t("orders.addItemToOrder")}</h3><div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_90px_auto]"><select value={addMenuId} onChange={(e) => setAddMenuId(e.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-sm"><option value="">{t("orders.selectMenuItem")}</option>{menu.map((x) => <option key={x.id} value={x.id}>{x.name} · {money(x.price, staff.restaurant.currency)}</option>)}</select><Input type="number" min="1" step="1" value={addQty} onChange={(e) => setAddQty(e.target.value)} aria-label={t("orders.quantity")} /><Button onClick={() => addItem.mutate()} disabled={!addMenuId || addItem.isPending}><Plus />{t("orders.addItem")}</Button></div><Input placeholder={t("orders.itemNotes")} value={addNotes} onChange={(e) => setAddNotes(e.target.value)} /><p className="text-xs text-muted-foreground">{t("orders.addItemPaymentHint")}</p></section> : null}
         {isWaiter && details.order.status === "draft" && details.items.length > 0 ? <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"><div><p className="font-medium">{t("orders.draftOrder")}</p><p className="text-sm text-muted-foreground">{t("orders.draftPaymentHint")}</p></div><Button onClick={() => submitDraft.mutate()} disabled={submitDraft.isPending}>{t("orders.sendForPayment")}</Button></section> : null}
-        {isWaiter && details.order.status === "awaiting_payment" && initialDue > 0 ? <PaymentDue title={t("orders.initialPaymentDue")} due={initialDue} currency={staff.restaurant.currency} label={t("orders.recordPayment")} onClick={() => openPayment(null, initialDue)} /> : null}
-        {isWaiter && additionalGroups.length > 0 ? <section className="space-y-3"><h3 className="font-semibold">{t("orders.additionalPaymentsDue")}</h3>{additionalGroups.map((x) => <PaymentDue key={x.id} title={x.name} due={x.due} currency={staff.restaurant.currency} label={t("orders.recordPayment")} onClick={() => openPayment(x.id, x.due)} />)}</section> : null}
+        {isWaiter && details.order.status === "awaiting_payment" && initialDue > 0 ? <PaymentDue title={t("orders.initialPaymentDue")} due={initialDue} currency={staff.restaurant.currency} label={t("orders.confirmPayment")} onClick={() => openPayment(null, initialDue)} /> : null}
+        {isWaiter && additionalGroups.length > 0 ? <section className="space-y-3"><h3 className="font-semibold">{t("orders.additionalPaymentsDue")}</h3>{additionalGroups.map((x) => <PaymentDue key={x.id} title={x.name} due={x.due} currency={staff.restaurant.currency} label={t("orders.confirmPayment")} onClick={() => openPayment(x.id, x.due)} />)}</section> : null}
         {details.payments.length > 0 ? <section className="space-y-2"><h3 className="font-semibold">{t("orders.paymentHistory")}</h3><div className="divide-y divide-border rounded-lg border border-border">{details.payments.map((p) => <div key={p.id} className="flex items-center justify-between gap-3 p-3 text-sm"><div><p className="font-medium">{p.method === "cash" ? t("orders.cash") : t("orders.mobileMoney") + " · " + (p.mobile_money_provider ?? "").toUpperCase()}</p><p className="text-xs text-muted-foreground">{dateTime(p.created_at, lang)}</p>{p.external_reference ? <p className="text-xs text-muted-foreground">{p.external_reference}</p> : null}</div><p className="font-semibold">{money(p.amount, staff.restaurant.currency)}</p></div>)}</div></section> : null}
         {details.changes.length > 0 ? <section className="space-y-2"><h3 className="font-semibold">{t("orders.changeHistory")}</h3><div className="divide-y divide-border rounded-lg border border-border">{details.changes.map((c) => <div key={c.id} className="flex items-center justify-between gap-3 p-3 text-sm"><span>{t(msg("orders.change." + c.change_type))}</span><span className="text-xs text-muted-foreground">{dateTime(c.created_at, lang)}</span></div>)}</div></section> : null}
         {details.order.notes ? <p className="text-sm text-muted-foreground">{t("orders.orderNotes")}: {details.order.notes}</p> : null}

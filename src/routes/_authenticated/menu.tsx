@@ -195,16 +195,16 @@ function MenuPage() {
       />
 
       {isOwner ? (
-        <div className="mb-6 grid gap-4 sm:grid-cols-3">
-          <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{t("menu.totalItems")}</CardTitle></CardHeader><CardContent><p className="font-display text-2xl font-semibold">{items.length}</p></CardContent></Card>
-          <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{t("menu.activeItems")}</CardTitle></CardHeader><CardContent><p className="font-display text-2xl font-semibold">{activeCount}</p></CardContent></Card>
-          <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{t("menu.availableItems")}</CardTitle></CardHeader><CardContent><p className="font-display text-2xl font-semibold">{availableCount}</p></CardContent></Card>
+        <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
+          <span>{t("menu.totalItems")}: <strong className="font-semibold text-foreground">{items.length}</strong></span>
+          <span>{t("menu.activeItems")}: <strong className="font-semibold text-foreground">{activeCount}</strong></span>
+          <span>{t("menu.availableItems")}: <strong className="font-semibold text-foreground">{availableCount}</strong></span>
         </div>
       ) : (
-        <div className="mb-4 rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">{t("menu.waiterSelectionHint")}</div>
+        <div className="mb-4 rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{t("menu.waiterSelectionHint")}</div>
       )}
 
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input aria-label={t("menu.search")} placeholder={t("menu.search")} value={search} onChange={(event) => setSearch(event.target.value)} className="h-11 pl-9" />
@@ -229,7 +229,7 @@ function MenuPage() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filteredItems.map((item) => (
             <Card key={item.id} className="overflow-hidden">
-              {item.image_url ? <img src={item.image_url} alt={item.name} className="h-40 w-full object-cover" loading="lazy" /> : <div className="flex h-32 items-center justify-center bg-muted"><UtensilsCrossed className="size-9 text-muted-foreground" /></div>}
+              {item.image_url ? <img src={item.image_url} alt={item.name} className="h-36 w-full object-cover" loading="lazy" /> : <div className="flex h-32 items-center justify-center bg-muted"><UtensilsCrossed className="size-9 text-muted-foreground" /></div>}
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -248,14 +248,12 @@ function MenuPage() {
                         <Switch checked={item.is_active} disabled={setActivation.isPending} onCheckedChange={(active) => setActivation.mutate({ id: item.id, active })} aria-label={t("menu.activation") + ": " + item.name} />
                         <span className="text-sm">{item.is_active ? t("menu.active") : t("menu.inactive")}</span>
                       </div>
-                      <Badge variant={item.is_active ? "default" : "secondary"}>{item.is_active ? t("menu.active") : t("menu.inactive")}</Badge>
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <Switch checked={item.is_available} disabled={!item.is_active || setAvailability.isPending} onCheckedChange={(available) => setAvailability.mutate({ id: item.id, available })} aria-label={t("menu.availability") + ": " + item.name} />
                         <span className="text-sm">{item.is_available ? t("menu.available") : t("menu.unavailable")}</span>
                       </div>
-                      <Badge variant={item.is_active && item.is_available ? "default" : "secondary"}>{item.is_active && item.is_available ? t("menu.selectable") : t("menu.notSelectable")}</Badge>
                     </div>
                     <div className="flex justify-end border-t border-border pt-2">
                       <Button variant="outline" size="sm" onClick={() => openEditDialog(item)}><Pencil />{t("menu.edit")}</Button>

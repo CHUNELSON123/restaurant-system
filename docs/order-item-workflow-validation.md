@@ -8,6 +8,7 @@ Run database and end-to-end checks against a disposable Supabase project first. 
 - Use one Owner, one Waiter, and one Kitchen Staff account linked to the same restaurant.
 - Create at least two active dining tables and at least three menu items with photos, descriptions and prices.
 - Ensure one menu item is inactive and another is active but unavailable.
+- Add a valid photo URL to at least two menu items; Kitchen Staff should see those photos only for paid/released queue items.
 - Keep the service-role key server-side only.
 
 ## Role boundaries
@@ -33,6 +34,7 @@ Run database and end-to-end checks against a disposable Supabase project first. 
    - Kitchen Staff can open only Dashboard and Kitchen.
    - Kitchen Staff cannot open Orders, Menu, Payments, Tables or Staff.
    - Kitchen sees only paid/released items submitted for preparation, with meal name, quantity, table and instructions. Kitchen does not see unpaid items or payment data.
+   - Kitchen cards display the linked menu photo when available; a missing or broken photo must fall back to a neutral placeholder. Kitchen Staff can read menu photos only for meals linked to paid/released queue items.
    - Incoming queue contains Submitted items; Preparing queue contains Preparing and Issue Reported items; Ready queue contains Ready items.
    - Kitchen Staff can move Submitted → Preparing → Ready, and report an issue with a required note.
    - Kitchen Staff cannot create/delete items, change price/name/quantity/order, or mark items served.
