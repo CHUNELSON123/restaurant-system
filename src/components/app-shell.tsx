@@ -58,7 +58,7 @@ function NavList() {
         const Icon = ICONS[item.to];
         return (
           <SidebarMenuItem key={item.to}>
-            <SidebarMenuButton asChild isActive={pathname === item.to} className="h-10">
+            <SidebarMenuButton asChild isActive={pathname === item.to} className="h-10 rounded-lg px-3 text-sm">
               <Link to={item.to} onClick={() => setOpenMobile(false)}>
                 <Icon />
                 <span>{t(item.labelKey)}</span>
@@ -99,8 +99,8 @@ export function AppShell() {
   return (
     <SidebarProvider>
       <Sidebar>
-        <SidebarHeader className="gap-1 px-4 py-5">
-          <p className="truncate font-display text-lg font-semibold leading-tight text-sidebar-accent-foreground">
+        <SidebarHeader className="gap-1 px-4 py-4">
+          <p className="truncate font-display text-base font-semibold leading-tight text-sidebar-accent-foreground">
             {staff.restaurant.name}
           </p>
           <p className="truncate text-xs text-sidebar-foreground/70">{t("app.name")}</p>
@@ -112,7 +112,7 @@ export function AppShell() {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter className="gap-3 border-t border-sidebar-border p-4">
+        <SidebarFooter className="gap-3 border-t border-sidebar-border p-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-sidebar-accent-foreground">
               {staff.fullName}
@@ -131,14 +131,12 @@ export function AppShell() {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
-        <header className="sticky top-0 z-10 grid h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-background/95 px-4">
+        <header className="sticky top-0 z-10 grid h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur">
           <SidebarTrigger />
-          <p className="truncate text-sm text-muted-foreground md:invisible">
-            {staff.restaurant.name}
-          </p>
+          <p className="truncate text-sm font-medium text-foreground">{staff.restaurant.name}</p>
           <LanguageToggle onChange={(lang) => void saveLanguage(lang)} />
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main className="mx-auto flex w-full max-w-7xl flex-1 px-4 py-5 md:px-7 md:py-7">
           <Outlet />
         </main>
       </SidebarInset>
