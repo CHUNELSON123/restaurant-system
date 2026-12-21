@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: restaurant-system-ci
+  group: restaurant-system-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -43,6 +43,10 @@ jobs:
           --rule 'prettier/prettier: off'
           src/routes/_authenticated/menu.tsx
           src/routes/_authenticated/tables.tsx
+          src/routes/_authenticated/dashboard.tsx
+          src/routes/_authenticated/orders.tsx
+          src/routes/_authenticated/kitchen.tsx
+          src/routes/_authenticated/payments.tsx
           src/lib/i18n.tsx
 
       - name: Test
