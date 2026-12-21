@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Eye, Plus, Search, Trash2, Wallet } from "lucide-react";
+import { Check, Eye, Minus, Plus, Search, Trash2, UtensilsCrossed, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -26,7 +26,7 @@ type Provider = "mtn" | "orange";
 interface Order { id: string; restaurant_id: string; dining_table_id: string | null; status: Status; payment_status: string; total_amount: number; notes: string | null; created_at: string }
 interface Item { id: string; order_id: string; item_name: string; unit_price: number; quantity: number; line_total: number; notes: string | null; kitchen_status: ItemStatus; is_paid: boolean; order_change_id: string | null; kitchen_note: string | null }
 interface DiningTable { id: string; label: string; is_active: boolean }
-interface MenuItem { id: string; name: string; price: number; category: string | null; is_available: boolean }
+interface MenuItem { id: string; name: string; description: string | null; price: number; category: string | null; is_available: boolean; is_active: boolean; image_url: string | null }
 interface Payment { id: string; amount: number; method: Method; mobile_money_provider: Provider | null; order_change_id: string | null; external_reference: string | null; created_at: string }
 interface Change { id: string; change_type: string; created_at: string }
 interface Details { order: Order; items: Item[]; payments: Payment[]; changes: Change[] }
@@ -60,6 +60,8 @@ function OrdersPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [createOpen, setCreateOpen] = useState(false);
+  const [customerMode, setCustomerMode] = useState(false);
+  const [guestMenuSearch, setGuestMenuSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tableId, setTableId] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
@@ -95,7 +97,7 @@ function OrdersPage() {
   const menuQuery = useQuery({
     queryKey: ["order-menu", restaurantId],
     queryFn: async () => {
-      const { data, error } = await db.from("menu_items").select("id,name,price,category,is_available").eq("restaurant_id", restaurantId).eq("is_available", true).order("category").order("name");
+      const { data, error } = await db.from("menu_items").select("id,name,description,price,category,is_available,is_active,image_url").eq("restaurant_id", restaurantId).eq("is_active", true).eq("is_available", true).order("category").order("name");
       if (error) throw error;
       return (data ?? []) as MenuItem[];
     },
@@ -124,7 +126,23 @@ function OrdersPage() {
   const activeTables = tables.filter((x) => x.is_active);
   const menu = menuQuery.data ?? [];
   const details = detailQuery.data;
+  const isWaiter = staff.role === "waiter";
+  const isOwner = staff.role === "owner";
   const tableLabels = useMemo(() => new Map(tables.map((x) => [x.id, x.label])), [tables]);
+  const draftTotal = useMemo(() => draftLines.reduce((sum, line) => {
+    const item = menu.find((candidate) => candidate.id === line.menuId);
+    return sum + (item?.price ?? 0) * Math.max(0, Number(line.qty) || 0);
+  }, 0), [draftLines, menu]);
+  const draftItemCount = useMemo(() => draftLines.reduce((sum, line) => sum + Math.max(0, Number(line.qty) || 0), 0), [draftLines]);
+  const guestMenuItems = useMemo(() => {
+    const query = guestMenuSearch.trim().toLowerCase();
+    return menu.filter((item) =>
+      !query ||
+      item.name.toLowerCase().includes(query) ||
+      (item.description ?? "").toLowerCase().includes(query) ||
+      (item.category ?? "").toLowerCase().includes(query)
+    );
+  }, [menu, guestMenuSearch]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return orders.filter((o) => (statusFilter === "all" || o.status === statusFilter) &&
@@ -169,6 +187,7 @@ function OrdersPage() {
     onSuccess: async (result) => {
       await qc.invalidateQueries({ queryKey: ordersKey });
       setCreateOpen(false);
+      setCustomerMode(false);
       setSelectedId(result.id);
       setTableId(""); setOrderNotes("");
       setDraftLines([{ id: 1, menuId: "", qty: "1", notes: "" }]); setNextLineId(2);
@@ -254,7 +273,35 @@ function OrdersPage() {
     if (selectedId) await qc.invalidateQueries({ queryKey: ["order-details", selectedId] });
     await qc.invalidateQueries({ queryKey: ordersKey });
   }
-  function newOrder() { setTableId(""); setOrderNotes(""); setDraftLines([{ id: 1, menuId: "", qty: "1", notes: "" }]); setNextLineId(2); setCreateOpen(true); }
+  function newOrder() {
+    setTableId("");
+    setOrderNotes("");
+    setDraftLines([{ id: 1, menuId: "", qty: "1", notes: "" }]);
+    setNextLineId(2);
+    setGuestMenuSearch("");
+    setCustomerMode(false);
+    setCreateOpen(true);
+  }
+  function addCustomerSelection(item: MenuItem) {
+    setDraftLines((previous) => {
+      const existing = previous.find((line) => line.menuId === item.id);
+      if (existing) {
+        return previous.map((line) => line.id === existing.id
+          ? { ...line, qty: String(Number(line.qty) + 1) }
+          : line);
+      }
+      setNextLineId((value) => value + 1);
+      return [...previous.filter((line) => line.menuId), { id: nextLineId, menuId: item.id, qty: "1", notes: "" }];
+    });
+  }
+  function removeCustomerSelection(menuId: string) {
+    setDraftLines((previous) => previous
+      .map((line) => line.menuId === menuId ? { ...line, qty: String(Number(line.qty) - 1) } : line)
+      .filter((line) => Number(line.qty) > 0));
+  }
+  function selectedQuantity(menuId: string) {
+    return Number(draftLines.find((line) => line.menuId === menuId)?.qty ?? 0);
+  }
   function addDraftLine() { setDraftLines((prev) => [...prev, { id: nextLineId, menuId: "", qty: "1", notes: "" }]); setNextLineId((x) => x + 1); }
   function patchLine(id: number, patch: Partial<DraftLine>) { setDraftLines((prev) => prev.map((x) => x.id === id ? { ...x, ...patch } : x)); }
   function openPayment(changeId: string | null, due: number) {
@@ -263,10 +310,20 @@ function OrdersPage() {
     setPayAmount(String(due)); setReference(""); setPayTarget({ changeId, due });
   }
   const closed = details ? ["served", "cancelled"].includes(details.order.status) : true;
-  const canCancel = Boolean(details && details.order.status !== "served" && details.order.status !== "cancelled" && (staff.role === "owner" || details.order.payment_status === "unpaid"));
+  const canCancel = Boolean(
+    details &&
+    details.order.status !== "served" &&
+    details.order.status !== "cancelled" &&
+    ((isOwner && details.order.payment_status !== "unpaid") ||
+      (isWaiter && details.order.payment_status === "unpaid"))
+  );
 
   return <>
-    <PageHeader title={t("orders.title")} description={t("orders.description")} action={<Button onClick={newOrder}><Plus />{t("orders.newOrder")}</Button>} />
+    <PageHeader
+      title={t("orders.title")}
+      description={t(isOwner ? "orders.ownerReadOnly" : "orders.description")}
+      action={isWaiter ? <Button size="lg" onClick={newOrder}><Plus />{t("orders.newOrder")}</Button> : undefined}
+    />
     <div className="mb-4 flex flex-col gap-3 sm:flex-row">
       <div className="relative flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label={t("orders.search")} placeholder={t("orders.search")} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" /></div>
       <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={t("orders.filterStatus")} className="h-9 rounded-md border border-input bg-background px-3 text-sm sm:w-56">
@@ -283,28 +340,118 @@ function OrdersPage() {
       </TableBody></Table>
     </div>
 
-    <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-      <DialogHeader><DialogTitle>{t("orders.createTitle")}</DialogTitle><DialogDescription>{t("orders.createDescription")}</DialogDescription></DialogHeader>
-      <form onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); createOrder.mutate(); }} className="space-y-5">
-        <div className="space-y-2"><Label htmlFor="order-table">{t("orders.table")}</Label><select id="order-table" required value={tableId} onChange={(e) => setTableId(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">{t("orders.selectTable")}</option>{activeTables.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>{activeTables.length === 0 ? <p className="text-xs text-destructive">{t("orders.noActiveTables")}</p> : null}</div>
-        <div className="space-y-3"><div className="flex items-center justify-between"><h3 className="font-semibold">{t("orders.items")}</h3><Button type="button" size="sm" variant="outline" onClick={addDraftLine}><Plus />{t("orders.addLine")}</Button></div>
-          {draftLines.map((line) => <div key={line.id} className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_100px_40px]"><div className="space-y-1"><Label>{t("orders.menuItem")}</Label><select required value={line.menuId} onChange={(e) => patchLine(line.id, { menuId: e.target.value })} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">{t("orders.selectMenuItem")}</option>{menu.map((x) => <option key={x.id} value={x.id}>{x.name} · {money(x.price, staff.restaurant.currency)}</option>)}</select></div><div className="space-y-1"><Label>{t("orders.quantity")}</Label><Input type="number" min="1" step="1" value={line.qty} onChange={(e) => patchLine(line.id, { qty: e.target.value })} /></div><div className="flex items-end"><Button type="button" variant="ghost" size="icon" disabled={draftLines.length === 1} onClick={() => setDraftLines((prev) => prev.filter((x) => x.id !== line.id))} aria-label={t("orders.removeLine")}><Trash2 /></Button></div><div className="sm:col-span-3"><Input placeholder={t("orders.itemNotes")} value={line.notes} onChange={(e) => patchLine(line.id, { notes: e.target.value })} /></div></div>)}
-          {menu.length === 0 ? <p className="text-sm text-destructive">{t("orders.noAvailableMenu")}</p> : null}
-        </div>
-        <div className="space-y-2"><Label htmlFor="order-notes">{t("orders.orderNotes")}</Label><Textarea id="order-notes" rows={2} value={orderNotes} onChange={(e) => setOrderNotes(e.target.value)} /></div>
-        <DialogFooter><Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>{t("common.cancel")}</Button><Button type="submit" disabled={createOrder.isPending || activeTables.length === 0 || menu.length === 0}>{createOrder.isPending ? t("common.saving") : t("orders.createAndRequestPayment")}</Button></DialogFooter>
-      </form>
-    </DialogContent></Dialog>
+    <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) setCustomerMode(false); }}>
+      <DialogContent className={customerMode ? "max-h-[96dvh] h-[96dvh] overflow-hidden sm:max-w-6xl" : "max-h-[90vh] overflow-y-auto sm:max-w-3xl"}>
+        {customerMode ? (
+          <div className="flex h-full min-h-0 flex-col">
+            <div className="border-b border-border pb-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <DialogTitle className="text-xl">{t("orders.customerTitle")}</DialogTitle>
+                  <DialogDescription>{t("orders.customerSubtitle")}</DialogDescription>
+                </div>
+                <Button type="button" variant="outline" size="lg" onClick={() => setCustomerMode(false)}>{t("orders.customerDone")}</Button>
+              </div>
+              <Input
+                value={guestMenuSearch}
+                onChange={(event) => setGuestMenuSearch(event.target.value)}
+                placeholder={t("orders.customerSearch")}
+                aria-label={t("orders.customerSearch")}
+                className="mt-4 h-12 text-base"
+              />
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto py-4">
+              {guestMenuItems.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{t("orders.noAvailableMenu")}</div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {guestMenuItems.map((item) => {
+                    const quantity = selectedQuantity(item.id);
+                    return (
+                      <div key={item.id} className="overflow-hidden rounded-xl border border-border bg-card">
+                        {item.image_url ? (
+                          <img src={item.image_url} alt={item.name} className="h-36 w-full object-cover" loading="lazy" />
+                        ) : (
+                          <div className="flex h-28 items-center justify-center bg-muted"><UtensilsCrossed className="size-8 text-muted-foreground" /></div>
+                        )}
+                        <div className="space-y-2 p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-semibold">{item.name}</p>
+                              {item.description ? <p className="mt-1 text-sm text-muted-foreground">{item.description}</p> : null}
+                              {item.category ? <p className="mt-1 text-xs text-muted-foreground">{item.category}</p> : null}
+                            </div>
+                            <p className="shrink-0 font-semibold">{money(item.price, staff.restaurant.currency)}</p>
+                          </div>
+                          {quantity === 0 ? (
+                            <Button type="button" size="lg" className="h-12 w-full" onClick={() => addCustomerSelection(item)}>
+                              <Plus />{t("orders.addToSelection")}
+                            </Button>
+                          ) : (
+                            <div className="flex items-center justify-between gap-3 rounded-lg bg-muted p-1">
+                              <Button type="button" variant="outline" size="icon" className="size-11" onClick={() => removeCustomerSelection(item.id)} aria-label={t("orders.removeOne")}><Minus /></Button>
+                              <span className="min-w-8 text-center text-lg font-semibold tabular-nums">{quantity}</span>
+                              <Button type="button" size="icon" className="size-11" onClick={() => addCustomerSelection(item)} aria-label={t("orders.addOne")}><Plus /></Button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+              <div>
+                <p className="font-semibold">{draftItemCount} {t("orders.itemsSelected")}</p>
+                <p className="text-sm text-muted-foreground">{t("orders.estimatedTotal")}: {money(draftTotal, staff.restaurant.currency)}</p>
+              </div>
+              <Button type="button" size="lg" className="h-12" onClick={() => setCustomerMode(false)} disabled={draftItemCount === 0}>
+                <Check />{t("orders.customerDone")}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <DialogHeader><DialogTitle>{t("orders.createTitle")}</DialogTitle><DialogDescription>{t("orders.createDescription")}</DialogDescription></DialogHeader>
+            <form onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); createOrder.mutate(); }} className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
+                <div><p className="font-medium">{t("orders.customerChoiceTitle")}</p><p className="text-sm text-muted-foreground">{t("orders.customerChoiceHint")}</p></div>
+                <Button type="button" variant="outline" size="lg" onClick={() => setCustomerMode(true)}><UtensilsCrossed />{t("orders.letCustomerChoose")}</Button>
+              </div>
+              {draftItemCount > 0 ? (
+                <div className="rounded-lg border border-border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3"><p className="font-semibold">{t("orders.waiterReview")}</p><p className="font-semibold">{money(draftTotal, staff.restaurant.currency)}</p></div>
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {draftLines.filter((line) => line.menuId).map((line) => {
+                      const selected = menu.find((item) => item.id === line.menuId);
+                      return <li key={line.id} className="flex justify-between gap-3"><span>{line.qty} × {selected?.name ?? t("orders.menuItem")}</span><span>{money((selected?.price ?? 0) * Number(line.qty), staff.restaurant.currency)}</span></li>;
+                    })}
+                  </ul>
+                </div>
+              ) : null}
+              <div className="space-y-2"><Label htmlFor="order-table">{t("orders.table")}</Label><select id="order-table" required value={tableId} onChange={(event) => setTableId(event.target.value)} className="h-11 w-full rounded-md border border-input bg-background px-3 text-base"><option value="">{t("orders.selectTable")}</option>{activeTables.map((table) => <option key={table.id} value={table.id}>{table.label}</option>)}</select>{activeTables.length === 0 ? <p className="text-xs text-destructive">{t("orders.noActiveTables")}</p> : null}</div>
+              <div className="space-y-3"><div className="flex items-center justify-between"><h3 className="font-semibold">{t("orders.items")}</h3><Button type="button" size="sm" variant="outline" onClick={addDraftLine}><Plus />{t("orders.addLine")}</Button></div>
+                {draftLines.map((line) => <div key={line.id} className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_100px_40px]"><div className="space-y-1"><Label>{t("orders.menuItem")}</Label><select required value={line.menuId} onChange={(event) => patchLine(line.id, { menuId: event.target.value })} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">{t("orders.selectMenuItem")}</option>{menu.map((item) => <option key={item.id} value={item.id}>{item.name} · {money(item.price, staff.restaurant.currency)}</option>)}</select></div><div className="space-y-1"><Label>{t("orders.quantity")}</Label><Input type="number" min="1" step="1" value={line.qty} onChange={(event) => patchLine(line.id, { qty: event.target.value })} /></div><div className="flex items-end"><Button type="button" variant="ghost" size="icon" disabled={draftLines.length === 1} onClick={() => setDraftLines((previous) => previous.filter((item) => item.id !== line.id))} aria-label={t("orders.removeLine")}><Trash2 /></Button></div><div className="sm:col-span-3"><Input placeholder={t("orders.itemNotes")} value={line.notes} onChange={(event) => patchLine(line.id, { notes: event.target.value })} /></div></div>)}
+                {menu.length === 0 ? <p className="text-sm text-destructive">{t("orders.noAvailableMenu")}</p> : null}
+              </div>
+              <div className="space-y-2"><Label htmlFor="order-notes">{t("orders.orderNotes")}</Label><Textarea id="order-notes" rows={2} value={orderNotes} onChange={(event) => setOrderNotes(event.target.value)} /></div>
+              <DialogFooter><Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>{t("common.cancel")}</Button><Button type="submit" size="lg" className="h-11" disabled={createOrder.isPending || activeTables.length === 0 || menu.length === 0}>{createOrder.isPending ? t("common.saving") : t("orders.createAndRequestPayment")}</Button></DialogFooter>
+            </form>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
 
     <Dialog open={Boolean(selectedId)} onOpenChange={(open) => !open ? setSelectedId(null) : undefined}><DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
       {detailQuery.isPending ? <p className="p-8 text-center text-muted-foreground">{t("common.loading")}</p> : detailQuery.isError || !details ? <p className="p-8 text-center text-destructive">{t("common.error")}</p> : <>
         <DialogHeader><DialogTitle>{t("orders.order")} #{details.order.id.slice(0, 8).toUpperCase()}</DialogTitle><DialogDescription>{tableLabels.get(details.order.dining_table_id ?? "") ?? "—"} · {dateTime(details.order.created_at, lang)}</DialogDescription></DialogHeader>
         <div className="flex flex-wrap gap-2"><Badge variant={statusVariant(details.order.status)}>{t(msg("orders.status." + details.order.status))}</Badge><Badge variant={statusVariant(details.order.payment_status)}>{t(msg("orders.payment." + details.order.payment_status))}</Badge></div>
-        <section className="space-y-3"><div className="flex items-center justify-between"><h3 className="font-display font-semibold">{t("orders.items")}</h3><p className="font-display text-lg font-semibold">{money(details.order.total_amount, staff.restaurant.currency)}</p></div><div className="divide-y divide-border rounded-lg border border-border">{details.items.length === 0 ? <p className="p-4 text-sm text-muted-foreground">{t("orders.noItems")}</p> : details.items.map((item) => <OrderItemLine key={item.id} item={item} currency={staff.restaurant.currency} t={t} canEdit={!closed} onQuantity={(quantity) => updateQuantity.mutate({ id: item.id, quantity })} onRemove={() => removeItem.mutate(item)} onServe={() => serveItem.mutate(item.id)} busy={updateQuantity.isPending || removeItem.isPending || serveItem.isPending} />)}</div></section>
-        {!closed ? <section className="space-y-3 rounded-lg border border-border p-4"><h3 className="font-semibold">{t("orders.addItemToOrder")}</h3><div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_90px_auto]"><select value={addMenuId} onChange={(e) => setAddMenuId(e.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-sm"><option value="">{t("orders.selectMenuItem")}</option>{menu.map((x) => <option key={x.id} value={x.id}>{x.name} · {money(x.price, staff.restaurant.currency)}</option>)}</select><Input type="number" min="1" step="1" value={addQty} onChange={(e) => setAddQty(e.target.value)} aria-label={t("orders.quantity")} /><Button onClick={() => addItem.mutate()} disabled={!addMenuId || addItem.isPending}><Plus />{t("orders.addItem")}</Button></div><Input placeholder={t("orders.itemNotes")} value={addNotes} onChange={(e) => setAddNotes(e.target.value)} /><p className="text-xs text-muted-foreground">{t("orders.addItemPaymentHint")}</p></section> : null}
-        {details.order.status === "draft" && details.items.length > 0 ? <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"><div><p className="font-medium">{t("orders.draftOrder")}</p><p className="text-sm text-muted-foreground">{t("orders.draftPaymentHint")}</p></div><Button onClick={() => submitDraft.mutate()} disabled={submitDraft.isPending}>{t("orders.sendForPayment")}</Button></section> : null}
-        {details.order.status === "awaiting_payment" && initialDue > 0 ? <PaymentDue title={t("orders.initialPaymentDue")} due={initialDue} currency={staff.restaurant.currency} label={t("orders.recordPayment")} onClick={() => openPayment(null, initialDue)} /> : null}
-        {additionalGroups.length > 0 ? <section className="space-y-3"><h3 className="font-semibold">{t("orders.additionalPaymentsDue")}</h3>{additionalGroups.map((x) => <PaymentDue key={x.id} title={x.name} due={x.due} currency={staff.restaurant.currency} label={t("orders.recordPayment")} onClick={() => openPayment(x.id, x.due)} />)}</section> : null}
+        <section className="space-y-3"><div className="flex items-center justify-between"><h3 className="font-display font-semibold">{t("orders.items")}</h3><p className="font-display text-lg font-semibold">{money(details.order.total_amount, staff.restaurant.currency)}</p></div><div className="divide-y divide-border rounded-lg border border-border">{details.items.length === 0 ? <p className="p-4 text-sm text-muted-foreground">{t("orders.noItems")}</p> : details.items.map((item) => <OrderItemLine key={item.id} item={item} currency={staff.restaurant.currency} t={t} canEdit={isWaiter && !closed} onQuantity={(quantity) => updateQuantity.mutate({ id: item.id, quantity })} onRemove={() => removeItem.mutate(item)} onServe={() => serveItem.mutate(item.id)} busy={updateQuantity.isPending || removeItem.isPending || serveItem.isPending} />)}</div></section>
+        {isWaiter && !closed ? <section className="space-y-3 rounded-lg border border-border p-4"><h3 className="font-semibold">{t("orders.addItemToOrder")}</h3><div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_90px_auto]"><select value={addMenuId} onChange={(e) => setAddMenuId(e.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-sm"><option value="">{t("orders.selectMenuItem")}</option>{menu.map((x) => <option key={x.id} value={x.id}>{x.name} · {money(x.price, staff.restaurant.currency)}</option>)}</select><Input type="number" min="1" step="1" value={addQty} onChange={(e) => setAddQty(e.target.value)} aria-label={t("orders.quantity")} /><Button onClick={() => addItem.mutate()} disabled={!addMenuId || addItem.isPending}><Plus />{t("orders.addItem")}</Button></div><Input placeholder={t("orders.itemNotes")} value={addNotes} onChange={(e) => setAddNotes(e.target.value)} /><p className="text-xs text-muted-foreground">{t("orders.addItemPaymentHint")}</p></section> : null}
+        {isWaiter && details.order.status === "draft" && details.items.length > 0 ? <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"><div><p className="font-medium">{t("orders.draftOrder")}</p><p className="text-sm text-muted-foreground">{t("orders.draftPaymentHint")}</p></div><Button onClick={() => submitDraft.mutate()} disabled={submitDraft.isPending}>{t("orders.sendForPayment")}</Button></section> : null}
+        {isWaiter && details.order.status === "awaiting_payment" && initialDue > 0 ? <PaymentDue title={t("orders.initialPaymentDue")} due={initialDue} currency={staff.restaurant.currency} label={t("orders.recordPayment")} onClick={() => openPayment(null, initialDue)} /> : null}
+        {isWaiter && additionalGroups.length > 0 ? <section className="space-y-3"><h3 className="font-semibold">{t("orders.additionalPaymentsDue")}</h3>{additionalGroups.map((x) => <PaymentDue key={x.id} title={x.name} due={x.due} currency={staff.restaurant.currency} label={t("orders.recordPayment")} onClick={() => openPayment(x.id, x.due)} />)}</section> : null}
         {details.payments.length > 0 ? <section className="space-y-2"><h3 className="font-semibold">{t("orders.paymentHistory")}</h3><div className="divide-y divide-border rounded-lg border border-border">{details.payments.map((p) => <div key={p.id} className="flex items-center justify-between gap-3 p-3 text-sm"><div><p className="font-medium">{p.method === "cash" ? t("orders.cash") : t("orders.mobileMoney") + " · " + (p.mobile_money_provider ?? "").toUpperCase()}</p><p className="text-xs text-muted-foreground">{dateTime(p.created_at, lang)}</p>{p.external_reference ? <p className="text-xs text-muted-foreground">{p.external_reference}</p> : null}</div><p className="font-semibold">{money(p.amount, staff.restaurant.currency)}</p></div>)}</div></section> : null}
         {details.changes.length > 0 ? <section className="space-y-2"><h3 className="font-semibold">{t("orders.changeHistory")}</h3><div className="divide-y divide-border rounded-lg border border-border">{details.changes.map((c) => <div key={c.id} className="flex items-center justify-between gap-3 p-3 text-sm"><span>{t(msg("orders.change." + c.change_type))}</span><span className="text-xs text-muted-foreground">{dateTime(c.created_at, lang)}</span></div>)}</div></section> : null}
         {details.order.notes ? <p className="text-sm text-muted-foreground">{t("orders.orderNotes")}: {details.order.notes}</p> : null}
