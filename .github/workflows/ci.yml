@@ -48,6 +48,8 @@ jobs:
           src/routes/_authenticated/orders.tsx
           src/routes/_authenticated/kitchen.tsx
           src/lib/i18n.tsx
+          src/lib/navigation.ts
+          src/test/navigation.test.ts
 
       - name: Test
         run: bun run test
