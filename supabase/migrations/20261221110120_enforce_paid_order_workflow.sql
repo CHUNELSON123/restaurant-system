@@ -88,6 +88,13 @@ begin
   _is_waiter := public.has_role(_uid, 'waiter');
   _is_kitchen_staff := public.has_role(_uid, 'kitchen_staff');
 
+  if _is_kitchen_staff
+     and not _is_owner
+     and (to_jsonb(new) - 'status' - 'updated_at')
+         <> (to_jsonb(old) - 'status' - 'updated_at') then
+    raise exception 'Kitchen staff can only change the order status';
+  end if;
+
   if new.status is distinct from old.status then
     if old.status in ('cancelled', 'served') then
       raise exception 'Cancelled or served orders cannot be reopened or changed';
