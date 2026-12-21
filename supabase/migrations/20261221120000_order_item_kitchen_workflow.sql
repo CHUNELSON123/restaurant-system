@@ -422,7 +422,6 @@ declare
   _is_owner boolean;
   _is_waiter boolean;
   _is_kitchen_staff boolean;
-  _refund_due bigint;
 begin
   if pg_trigger_depth() > 1 then
     return new;
@@ -569,26 +568,6 @@ begin
       if _order_status not in ('submitted', 'preparing', 'ready') then
         raise exception 'Paid items on this order can no longer be edited';
       end if;
-      if new.quantity < old.quantity then
-        _refund_due := (old.quantity - new.quantity)::bigint * old.unit_price;
-        insert into public.order_changes (
-          restaurant_id, order_id, change_type, details, changed_by
-        )
-        values (
-          old.restaurant_id,
-          old.order_id,
-          'item_updated',
-          jsonb_build_object(
-            'item_id', old.id,
-            'item_name', old.item_name,
-            'quantity_from', old.quantity,
-            'quantity_to', new.quantity,
-            'refund_review_required', true,
-            'refund_amount_due', _refund_due
-          ),
-          auth.uid()
-        );
-      end if;
       return new;
     end if;
 
@@ -717,7 +696,13 @@ begin
           'quantity_from', old.quantity,
           'quantity_to', new.quantity,
           'notes_from', old.notes,
-          'notes_to', new.notes
+          'notes_to', new.notes,
+          'refund_review_required', old.is_paid and new.quantity < old.quantity,
+          'refund_amount_due', case
+            when old.is_paid and new.quantity < old.quantity
+            then (old.quantity - new.quantity)::bigint * old.unit_price
+            else 0
+          end
         )),
         auth.uid()
       );
