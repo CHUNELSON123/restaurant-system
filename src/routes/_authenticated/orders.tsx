@@ -283,16 +283,16 @@ function OrdersPage() {
     setCreateOpen(true);
   }
   function addCustomerSelection(item: MenuItem) {
-    setDraftLines((previous) => {
-      const existing = previous.find((line) => line.menuId === item.id);
-      if (existing) {
-        return previous.map((line) => line.id === existing.id
-          ? { ...line, qty: String(Number(line.qty) + 1) }
-          : line);
-      }
-      setNextLineId((value) => value + 1);
-      return [...previous.filter((line) => line.menuId), { id: nextLineId, menuId: item.id, qty: "1", notes: "" }];
-    });
+    const existing = draftLines.find((line) => line.menuId === item.id);
+    if (existing) {
+      setDraftLines((previous) => previous.map((line) => line.id === existing.id
+        ? { ...line, qty: String(Number(line.qty) + 1) }
+        : line));
+      return;
+    }
+    const id = nextLineId;
+    setNextLineId((value) => value + 1);
+    setDraftLines((previous) => [...previous.filter((line) => line.menuId), { id, menuId: item.id, qty: "1", notes: "" }]);
   }
   function removeCustomerSelection(menuId: string) {
     setDraftLines((previous) => previous
