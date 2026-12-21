@@ -31,6 +31,8 @@ interface Item {
   id: string;
   order_id: string;
   item_name: string;
+  menu_item_id: string | null;
+  menu_image_url: string | null;
   quantity: number;
   notes: string | null;
   kitchen_status: ItemStatus;
@@ -91,9 +93,20 @@ function KitchenPage() {
       ]);
       if (orderResult.error) throw orderResult.error;
       if (tableResult.error) throw tableResult.error;
+
+      const menuItemIds = [...new Set(items.map((item) => item.menu_item_id).filter((id): id is string => Boolean(id)))];
+      const imageResult = menuItemIds.length
+        ? await db.from("menu_items").select("id,image_url").eq("restaurant_id", staff.restaurant.id).in("id", menuItemIds)
+        : { data: [], error: null };
+      if (imageResult.error) throw imageResult.error;
+      const imagesByMenuId = new Map((imageResult.data ?? []).map((menuItem) => [menuItem.id, menuItem.image_url]));
+
       return {
         orders: (orderResult.data ?? []) as unknown as Order[],
-        items,
+        items: items.map((item) => ({
+          ...item,
+          menu_image_url: imagesByMenuId.get(item.menu_item_id ?? "") ?? null,
+        })),
         tables: (tableResult.data ?? []) as DiningTable[],
       } satisfies Queue;
     },
