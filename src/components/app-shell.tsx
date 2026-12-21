@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   ChefHat,
+  FileBarChart,
   ClipboardList,
   LayoutDashboard,
   LogOut,
@@ -44,6 +45,7 @@ const ICONS: Record<AppPath, LucideIcon> = {
   "/tables": Armchair,
   "/menu": UtensilsCrossed,
   "/staff": Users,
+  "/reports": FileBarChart,
 };
 
 function NavList() {
