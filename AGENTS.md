@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Permissions live in the database (RLS policies and triggers); UI role checks in `src/lib/navigation.ts` only decide what is shown. Why: the brief requires enforcement at the database level.
+- Roles are stored in `public.user_roles`, never on `profiles`; policies use `has_role()` and `current_restaurant_id()`. Why: prevents privilege escalation and policy recursion.
+- Protected pages live under `src/routes/_authenticated/`; its `route.tsx` is the only session gate and puts the employee (`staff`) in route context, read with `useStaff()`. Role-limited pages add a `canAccess` check in `beforeLoad`. Why: one gate, no per-page session code.
+- The service-role key is used only in `*.server.ts` helpers, after the caller's own token has proven who they are and that they are an owner. Why: it bypasses RLS.
+- All visible text goes through `t()` from `src/lib/i18n.tsx` with both English and French entries. Why: every employee can switch language.
+- Money is stored as whole integers in the restaurant's currency (XAF has no decimals). Why: avoids rounding errors.
