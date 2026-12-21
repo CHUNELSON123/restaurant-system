@@ -50,6 +50,15 @@ create index payments_order_change_idx
   on public.payments (order_change_id)
   where order_change_id is not null;
 
+-- Any previously active order that is not fully paid must return to the
+-- payment-waiting stage before the kitchen visibility rules are tightened.
+-- Existing payment rows remain intact and count toward the remaining balance.
+update public.orders
+   set status = 'awaiting_payment',
+       submitted_at = null
+ where status in ('submitted', 'preparing', 'ready')
+   and payment_status <> 'paid';
+
 -- Backfill current items to match their parent order's existing progress.
 update public.order_items oi
    set is_paid = (o.status in ('submitted', 'preparing', 'ready', 'served')),
