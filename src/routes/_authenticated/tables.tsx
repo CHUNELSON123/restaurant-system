@@ -103,7 +103,8 @@ function TablesPage() {
       closeDialog();
     },
     onError: (error) => {
-      toast.error(error.code === "23505" ? t("tables.duplicateLabel") : t("common.error"));
+      const databaseError = error as { code?: string };
+      toast.error(databaseError.code === "23505" ? t("tables.duplicateLabel") : t("common.error"));
     },
   });
 
