@@ -119,7 +119,7 @@ const en = {
   "tables.invalidCapacity": "Capacity must be a whole number greater than zero.",
   "tables.labelRequired": "Enter a table name or number.",
   "tables.empty": "No dining tables yet.",
-  "tables.emptyHint": "Add tables so waiters can assign dine-in orders."
+  "tables.emptyHint": "Add tables so waiters can assign dine-in orders.",
   "dashboard.salesToday": "Sales today",
   "dashboard.netAfterRefunds": "Payments received less refunds recorded today",
   "dashboard.ordersToday": "Orders today",
@@ -376,7 +376,7 @@ const fr: Record<MessageKey, string> = {
   "tables.invalidCapacity": "La capacité doit être un nombre entier supérieur à zéro.",
   "tables.labelRequired": "Saisissez un nom ou numéro de table.",
   "tables.empty": "Aucune table pour le moment.",
-  "tables.emptyHint": "Ajoutez des tables pour que les serveurs puissent les attribuer aux commandes."
+  "tables.emptyHint": "Ajoutez des tables pour que les serveurs puissent les attribuer aux commandes.",
   "dashboard.salesToday": "Ventes du jour",
   "dashboard.netAfterRefunds": "Paiements reçus moins les remboursements enregistrés aujourd'hui",
   "dashboard.ordersToday": "Commandes du jour",
