@@ -43,6 +43,8 @@ jobs:
           --rule 'prettier/prettier: off'
           src/routes/_authenticated/menu.tsx
           src/routes/_authenticated/tables.tsx
+          src/routes/_authenticated/dashboard.tsx
+          src/routes/_authenticated/payments.tsx
           src/lib/i18n.tsx
 
       - name: Test
