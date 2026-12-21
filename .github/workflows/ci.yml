@@ -48,6 +48,7 @@ jobs:
           src/routes/_authenticated/kitchen.tsx
           src/routes/_authenticated/payments.tsx
           src/routes/_authenticated/reports.tsx
+          src/components/app-shell.tsx
           src/lib/i18n.tsx
           src/lib/navigation.ts
 
