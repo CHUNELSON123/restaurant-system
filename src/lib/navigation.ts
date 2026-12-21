@@ -8,7 +8,8 @@ export type AppPath =
   | "/payments"
   | "/tables"
   | "/menu"
-  | "/staff";
+  | "/staff"
+  | "/reports";
 
 export interface NavItem {
   to: AppPath;
@@ -26,6 +27,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/tables", labelKey: "nav.tables", descriptionKey: "desc.tables", roles: ["owner"] },
   { to: "/menu", labelKey: "nav.menu", descriptionKey: "desc.menu", roles: ["owner"] },
   { to: "/staff", labelKey: "nav.staff", descriptionKey: "desc.staff", roles: ["owner"] },
+  { to: "/reports", labelKey: "nav.reports", descriptionKey: "desc.reports", roles: ["owner"] },
 ];
 
 export function navItemsForRole(role: AppRole): NavItem[] {
