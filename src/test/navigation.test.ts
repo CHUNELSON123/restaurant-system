@@ -2,22 +2,21 @@ import { describe, expect, it } from "vitest";
 
 import { canAccess, navItemsForRole } from "@/lib/navigation";
 
-const paths = (role: Parameters<typeof navItemsForRole>[0]) => navItemsForRole(role).map((i) => i.to);
+const paths = (role: Parameters<typeof navItemsForRole>[0]) => navItemsForRole(role).map((item) => item.to);
 
 describe("role-based navigation", () => {
-  it("shows kitchen staff only the dashboard and the kitchen", () => {
+  it("shows kitchen staff only the dashboard and kitchen queue", () => {
     expect(paths("kitchen_staff")).toEqual(["/dashboard", "/kitchen"]);
   });
 
-  it("shows waiters orders and payments but no management screens", () => {
-    expect(paths("waiter")).toEqual(["/dashboard", "/orders", "/payments"]);
+  it("shows waiters the dashboard, order workflow and available menu", () => {
+    expect(paths("waiter")).toEqual(["/dashboard", "/orders", "/menu"]);
   });
 
-  it("shows owners every section", () => {
+  it("shows owners oversight and management pages, never operational kitchen controls", () => {
     expect(paths("owner")).toEqual([
       "/dashboard",
       "/orders",
-      "/kitchen",
       "/payments",
       "/tables",
       "/menu",
@@ -25,14 +24,21 @@ describe("role-based navigation", () => {
     ]);
   });
 
-  it("keeps staff management to owners", () => {
+  it("keeps staff and menu administration to owners while allowing waiter menu read access", () => {
     expect(canAccess("owner", "/staff")).toBe(true);
     expect(canAccess("waiter", "/staff")).toBe(false);
     expect(canAccess("kitchen_staff", "/staff")).toBe(false);
+    expect(canAccess("owner", "/menu")).toBe(true);
+    expect(canAccess("waiter", "/menu")).toBe(true);
+    expect(canAccess("kitchen_staff", "/menu")).toBe(false);
   });
 
-  it("keeps kitchen staff out of orders and payments screens", () => {
-    expect(canAccess("kitchen_staff", "/orders")).toBe(false);
+  it("keeps payment ledger and kitchen controls in their proper roles", () => {
+    expect(canAccess("owner", "/payments")).toBe(true);
+    expect(canAccess("waiter", "/payments")).toBe(false);
     expect(canAccess("kitchen_staff", "/payments")).toBe(false);
+    expect(canAccess("kitchen_staff", "/kitchen")).toBe(true);
+    expect(canAccess("owner", "/kitchen")).toBe(false);
+    expect(canAccess("waiter", "/kitchen")).toBe(false);
   });
 });
