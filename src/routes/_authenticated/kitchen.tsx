@@ -101,16 +101,6 @@ function KitchenPage() {
 
   const queue = queueQuery.data ?? { orders: [], items: [], tables: [] };
   const tableLabels = useMemo(() => new Map(queue.tables.map((table) => [table.id, table.label])), [queue.tables]);
-  const itemsByOrder = useMemo(() => {
-    const grouped = new Map<string, Item[]>();
-    for (const item of queue.items) {
-      const items = grouped.get(item.order_id) ?? [];
-      items.push(item);
-      grouped.set(item.order_id, items);
-    }
-    return grouped;
-  }, [queue.items]);
-
   const updateStatus = useMutation({
     mutationFn: async (input: { id: string; status: ItemStatus; note?: string }) => {
       const { error } = await db.rpc("set_order_item_kitchen_status", {
