@@ -195,16 +195,16 @@ function MenuPage() {
       />
 
       {isOwner ? (
-        <div className="mb-6 grid gap-4 sm:grid-cols-3">
-          <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{t("menu.totalItems")}</CardTitle></CardHeader><CardContent><p className="font-display text-2xl font-semibold">{items.length}</p></CardContent></Card>
-          <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{t("menu.activeItems")}</CardTitle></CardHeader><CardContent><p className="font-display text-2xl font-semibold">{activeCount}</p></CardContent></Card>
-          <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{t("menu.availableItems")}</CardTitle></CardHeader><CardContent><p className="font-display text-2xl font-semibold">{availableCount}</p></CardContent></Card>
+        <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
+          <span>{t("menu.totalItems")}: <strong className="font-semibold text-foreground">{items.length}</strong></span>
+          <span>{t("menu.activeItems")}: <strong className="font-semibold text-foreground">{activeCount}</strong></span>
+          <span>{t("menu.availableItems")}: <strong className="font-semibold text-foreground">{availableCount}</strong></span>
         </div>
       ) : (
-        <div className="mb-4 rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">{t("menu.waiterSelectionHint")}</div>
+        <div className="mb-4 rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{t("menu.waiterSelectionHint")}</div>
       )}
 
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input aria-label={t("menu.search")} placeholder={t("menu.search")} value={search} onChange={(event) => setSearch(event.target.value)} className="h-11 pl-9" />
@@ -229,7 +229,7 @@ function MenuPage() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filteredItems.map((item) => (
             <Card key={item.id} className="overflow-hidden">
-              {item.image_url ? <img src={item.image_url} alt={item.name} className="h-40 w-full object-cover" loading="lazy" /> : <div className="flex h-32 items-center justify-center bg-muted"><UtensilsCrossed className="size-9 text-muted-foreground" /></div>}
+              {item.image_url ? <img src={item.image_url} alt={item.name} className="h-36 w-full object-cover" loading="lazy" /> : <div className="flex h-32 items-center justify-center bg-muted"><UtensilsCrossed className="size-9 text-muted-foreground" /></div>}
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
