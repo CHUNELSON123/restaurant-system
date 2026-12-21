@@ -313,7 +313,11 @@ function OrdersPage() {
   useEffect(() => {
     if (!openPaymentWhenLoaded || !details || details.order.id !== selectedId) return;
     if (details.order.status === "awaiting_payment" && initialDue > 0) {
-      openPayment(null, initialDue);
+      setPayMethod(details.payments[0]?.method ?? "cash");
+      setProvider(details.payments[0]?.mobile_money_provider ?? "mtn");
+      setPayAmount(String(initialDue));
+      setReference("");
+      setPayTarget({ changeId: null, due: initialDue });
     }
     setOpenPaymentWhenLoaded(false);
   }, [details, initialDue, openPaymentWhenLoaded, selectedId]);
@@ -460,7 +464,7 @@ function OrdersPage() {
       </DialogContent>
     </Dialog>
 
-    <Dialog open={Boolean(selectedId)} onOpenChange={(open) => !open ? setSelectedId(null) : undefined}><DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+    <Dialog open={Boolean(selectedId)} onOpenChange={(open) => { if (!open) { setSelectedId(null); setOpenPaymentWhenLoaded(false); } }}><DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
       {detailQuery.isPending ? <p className="p-8 text-center text-muted-foreground">{t("common.loading")}</p> : detailQuery.isError || !details ? <p className="p-8 text-center text-destructive">{t("common.error")}</p> : <>
         <DialogHeader><DialogTitle>{t("orders.order")} #{details.order.id.slice(0, 8).toUpperCase()}</DialogTitle><DialogDescription>{tableLabels.get(details.order.dining_table_id ?? "") ?? "—"} · {dateTime(details.order.created_at, lang)}</DialogDescription></DialogHeader>
         <div className="flex flex-wrap gap-2"><Badge variant={statusVariant(details.order.status)}>{t(msg("orders.status." + details.order.status))}</Badge><Badge variant={statusVariant(details.order.payment_status)}>{t(msg("orders.payment." + details.order.payment_status))}</Badge></div>
