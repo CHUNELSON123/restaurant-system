@@ -45,6 +45,8 @@ jobs:
           src/routes/_authenticated/tables.tsx
           src/routes/_authenticated/dashboard.tsx
           src/routes/_authenticated/payments.tsx
+          src/routes/_authenticated/orders.tsx
+          src/routes/_authenticated/kitchen.tsx
           src/lib/i18n.tsx
 
       - name: Test
