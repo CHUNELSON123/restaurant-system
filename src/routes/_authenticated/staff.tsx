@@ -222,7 +222,7 @@ function StaffPage() {
   return (
     <>
       <PageHeader title={t("nav.staff")} description={t("desc.staff")} action={<AddStaffDialog />} />
-      <div className="grid gap-3 sm:hidden">
+      <div className="grid gap-3 lg:hidden">
         {members.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">{t("staff.empty")}</div>
         ) : members.map((member) => (
@@ -247,7 +247,7 @@ function StaffPage() {
           </article>
         ))}
       </div>
-      <div className="hidden overflow-hidden rounded-lg border border-border bg-card sm:block">
+      <div className="hidden overflow-hidden rounded-lg border border-border bg-card lg:block">
         <Table>
           <TableHeader>
             <TableRow>
