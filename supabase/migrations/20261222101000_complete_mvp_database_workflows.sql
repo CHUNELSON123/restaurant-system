@@ -491,7 +491,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  IF new.status IS DISTINCT FROM old.status THEN
+  IF TG_OP = 'INSERT' OR new.status IS DISTINCT FROM old.status THEN
     PERFORM public.recompute_order_payment_status(new.order_id);
   END IF;
   RETURN NULL;
@@ -512,6 +512,19 @@ DROP TRIGGER IF EXISTS refunds_after_status_change ON public.refunds;
 CREATE TRIGGER refunds_after_status_change
 AFTER INSERT OR UPDATE OF status ON public.refunds
 FOR EACH ROW EXECUTE FUNCTION public.refunds_after_status_change();
+
+-- Recompute existing orders once so legacy refund rows (now Pending) do not
+-- continue to be counted as completed refunds.
+DO $
+DECLARE
+  _order_id uuid;
+BEGIN
+  FOR _order_id IN SELECT DISTINCT order_id FROM public.refunds
+  LOOP
+    PERFORM public.recompute_order_payment_status(_order_id);
+  END LOOP;
+END
+$;
 
 GRANT UPDATE ON public.refunds TO authenticated;
 DROP POLICY IF EXISTS "Owners finalize pending refunds" ON public.refunds;
