@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Bell } from "lucide-react";
+import { Bell, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +43,39 @@ function notificationDescription(notification: StaffNotification, t: (key: Messa
   return notification.item_name + " × " + notification.quantity + " · " + location;
 }
 
+function playNotificationAlarm(context: AudioContext, volume: number) {
+  // Six short buzzer tones in two groups make the alert easy to hear in a busy kitchen.
+  const tones = [
+    { offset: 0, frequency: 880 },
+    { offset: 0.24, frequency: 660 },
+    { offset: 0.48, frequency: 880 },
+    { offset: 1.02, frequency: 880 },
+    { offset: 1.26, frequency: 660 },
+    { offset: 1.5, frequency: 880 },
+  ];
+
+  const startAt = context.currentTime + 0.03;
+  for (const tone of tones) {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const start = startAt + tone.offset;
+    const peak = Math.max(0.01, Math.min(1, volume));
+    const duration = 0.19;
+
+    oscillator.type = "square";
+    oscillator.frequency.setValueAtTime(tone.frequency, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + 0.015);
+    gain.gain.setValueAtTime(peak, start + duration * 0.55);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.02);
+  }
+}
+
 function formatNotificationTime(value: string, language: "en" | "fr") {
   return new Intl.DateTimeFormat(language === "fr" ? "fr-FR" : "en-GB", {
     dateStyle: "short",
@@ -56,6 +89,10 @@ export function StaffNotifications() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundVolume, setSoundVolume] = useState(0.95);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const lastSoundAtRef = useRef(0);
   const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | "unsupported">(() => {
     if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
     return window.Notification.permission;
@@ -101,6 +138,14 @@ export function StaffNotifications() {
   });
 
   useEffect(() => {
+    return () => {
+      const context = audioContextRef.current;
+      audioContextRef.current = null;
+      if (context && context.state !== "closed") void context.close();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!canReceiveNotifications) return;
 
     const channel = supabase
@@ -129,6 +174,20 @@ export function StaffNotifications() {
           const target = notification.event_type === "order_sent_to_kitchen" ? "/kitchen" : "/orders";
 
           toast.info(title, { description, duration: 8000 });
+
+          // Multiple meals from the same order can arrive together; play one alarm per burst.
+          const now = Date.now();
+          if (soundEnabled && now - lastSoundAtRef.current > 1200) {
+            lastSoundAtRef.current = now;
+            const context = audioContextRef.current;
+            if (context && context.state !== "closed") {
+              void context.resume().then(() => {
+                playNotificationAlarm(context, soundVolume);
+              }).catch((error: unknown) => {
+                console.warn("Could not play the staff notification sound.", error);
+              });
+            }
+          }
 
           if (
             desktopPermission === "granted" &&
@@ -174,6 +233,47 @@ export function StaffNotifications() {
 
   const notifications = notificationsQuery.data ?? [];
   const unreadCount = notifications.filter((notification) => !notification.read_at).length;
+
+  async function enableSoundAlerts() {
+    if (typeof window === "undefined" || !("AudioContext" in window)) {
+      toast.error(t("notifications.soundUnsupported"));
+      return;
+    }
+
+    try {
+      const context = audioContextRef.current ?? new window.AudioContext();
+      audioContextRef.current = context;
+      await context.resume();
+      playNotificationAlarm(context, soundVolume);
+      setSoundEnabled(true);
+      toast.success(t("notifications.soundEnabled"));
+    } catch (error) {
+      console.warn("Could not enable staff notification sounds.", error);
+      toast.error(t("notifications.soundError"));
+    }
+  }
+
+  async function testSoundAlerts() {
+    const context = audioContextRef.current;
+    if (!context || context.state === "closed") {
+      await enableSoundAlerts();
+      return;
+    }
+
+    try {
+      await context.resume();
+      playNotificationAlarm(context, soundVolume);
+    } catch (error) {
+      console.warn("Could not test the staff notification sound.", error);
+      toast.error(t("notifications.soundError"));
+    }
+  }
+
+  function disableSoundAlerts() {
+    setSoundEnabled(false);
+    const context = audioContextRef.current;
+    if (context && context.state !== "closed") void context.suspend();
+  }
 
   async function enableDesktopNotifications() {
     if (typeof window === "undefined" || !("Notification" in window)) {
@@ -224,6 +324,47 @@ export function StaffNotifications() {
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">{t("notifications.title")}</h2>
           {unreadCount > 0 ? <Badge variant="secondary">{unreadCount}</Badge> : null}
+        </div>
+
+        <div className="space-y-2 border-b border-border px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium">{t("notifications.soundLabel")}</span>
+            <Badge variant={soundEnabled ? "default" : "secondary"}>
+              {soundEnabled ? t("notifications.soundEnabled") : t("notifications.soundDisabled")}
+            </Badge>
+          </div>
+          {soundEnabled ? (
+            <>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" className="flex-1" onClick={() => void testSoundAlerts()}>
+                  <Volume2 />{t("notifications.testSound")}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={disableSoundAlerts}>
+                  <VolumeX />{t("notifications.disableSound")}
+                </Button>
+              </div>
+              <label className="block space-y-1 text-xs text-muted-foreground">
+                <span className="flex justify-between">
+                  <span>{t("notifications.soundVolume")}</span>
+                  <span>{Math.round(soundVolume * 100)}%</span>
+                </span>
+                <input
+                  type="range"
+                  min="0.35"
+                  max="1"
+                  step="0.05"
+                  value={soundVolume}
+                  onChange={(event) => setSoundVolume(Number(event.target.value))}
+                  aria-label={t("notifications.soundVolume")}
+                  className="w-full accent-primary"
+                />
+              </label>
+            </>
+          ) : (
+            <Button variant="outline" size="sm" className="w-full" onClick={() => void enableSoundAlerts()}>
+              <Volume2 />{t("notifications.enableSound")}
+            </Button>
+          )}
         </div>
 
         <div className="max-h-80 overflow-y-auto">
