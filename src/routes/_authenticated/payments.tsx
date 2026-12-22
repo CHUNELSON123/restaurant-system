@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Coins, FileText, RotateCcw, Search, Wallet } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -34,7 +35,15 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { canAccess } from "@/lib/navigation";
 
 type Payment = Database["public"]["Tables"]["payments"]["Row"];
-type Refund = Database["public"]["Tables"]["refunds"]["Row"];
+type RefundBase = Database["public"]["Tables"]["refunds"]["Row"];
+type RefundStatus = "pending" | "completed" | "rejected";
+type Refund = RefundBase & {
+  status: RefundStatus;
+  processed_at: string | null;
+  processed_by: string | null;
+};
+const db = supabase as unknown as SupabaseClient;
+const msg = (value: string) => value as MessageKey;
 
 export const Route = createFileRoute("/_authenticated/payments")({
   head: () => ({
@@ -107,14 +116,14 @@ function PaymentsPage() {
     queryKey: ["refunds-ledger", staff.restaurant.id],
     enabled: isOwner,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("refunds")
         .select("*")
         .eq("restaurant_id", staff.restaurant.id)
         .order("created_at", { ascending: false })
         .limit(1000);
       if (error) throw error;
-      return data as Refund[];
+      return (data ?? []) as Refund[];
     },
   });
 
@@ -140,7 +149,9 @@ function PaymentsPage() {
   const refundsByPayment = useMemo(() => {
     const totals = new Map<string, number>();
     for (const refund of refunds) {
-      totals.set(refund.payment_id, (totals.get(refund.payment_id) ?? 0) + refund.amount);
+      if (refund.status !== "rejected") {
+        totals.set(refund.payment_id, (totals.get(refund.payment_id) ?? 0) + refund.amount);
+      }
     }
     return totals;
   }, [refunds]);
@@ -158,7 +169,7 @@ function PaymentsPage() {
 
   const refundMutation = useMutation({
     mutationFn: async (input: { payment: Payment; amount: number; reason: string }) => {
-      const { error } = await supabase.from("refunds").insert({
+      const { error } = await db.from("refunds").insert({
         restaurant_id: staff.restaurant.id,
         order_id: input.payment.order_id,
         payment_id: input.payment.id,
@@ -174,10 +185,26 @@ function PaymentsPage() {
         queryClient.invalidateQueries({ queryKey: ["dashboard-refunds-today", staff.restaurant.id] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard-orders", staff.restaurant.id] }),
       ]);
-      toast.success(t("payments.refundRecorded"));
+      toast.success(t("payments.pendingRefundRecorded"));
       closeRefundDialog();
     },
-    onError: () => toast.error(t("payments.refundFailed")),
+    onError: (error: Error) => toast.error(error.message || t("payments.refundFailed")),
+  });
+
+  const finalizeRefund = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: "completed" | "rejected" }) => {
+      const { error } = await db.from("refunds").update({ status }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["refunds-ledger", staff.restaurant.id] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard-refunds-today", staff.restaurant.id] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard-orders", staff.restaurant.id] }),
+      ]);
+      toast.success(t("payments.refundStatusUpdated"));
+    },
+    onError: (error: Error) => toast.error(error.message || t("payments.refundFailed")),
   });
 
   function closeRefundDialog() {
@@ -212,7 +239,12 @@ function PaymentsPage() {
   }
 
   const grossAmount = payments.reduce((sum, payment) => sum + payment.amount, 0);
-  const refundedAmount = refunds.reduce((sum, refund) => sum + refund.amount, 0);
+  const refundedAmount = refunds
+    .filter((refund) => refund.status === "completed")
+    .reduce((sum, refund) => sum + refund.amount, 0);
+  const pendingRefundAmount = refunds
+    .filter((refund) => refund.status === "pending")
+    .reduce((sum, refund) => sum + refund.amount, 0);
 
   return (
     <>
@@ -245,10 +277,13 @@ function PaymentsPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <RotateCcw className="size-4" />{t("payments.refundsRecorded")}
+                <RotateCcw className="size-4" />{t("payments.completedRefunds")}
               </CardTitle>
             </CardHeader>
-            <CardContent><p className="font-display text-2xl font-semibold">{formatMoney(refundedAmount, staff.restaurant.currency)}</p></CardContent>
+            <CardContent>
+              <p className="font-display text-2xl font-semibold">{formatMoney(refundedAmount, staff.restaurant.currency)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("payments.pendingRefunds")}: {formatMoney(pendingRefundAmount, staff.restaurant.currency)}</p>
+            </CardContent>
           </Card>
         ) : null}
       </div>
@@ -388,7 +423,28 @@ function PaymentsPage() {
                   <p className="shrink-0 text-sm font-semibold">{formatMoney(refund.amount, staff.restaurant.currency)}</p>
                 </div>
                 <p className="mt-3 break-words text-sm">{refund.reason}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{t("payments.refundedBy")}: {profileNames.get(refund.refunded_by) ?? "—"}</p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <Badge variant={refund.status === "completed" ? "default" : refund.status === "rejected" ? "destructive" : "secondary"}>
+                    {t(msg("payments.refundStatus." + refund.status))}
+                  </Badge>
+                  <p className="text-xs text-muted-foreground">
+                    {refund.processed_at ? formatDate(refund.processed_at, lang) : t("payments.awaitingExternalReturn")}
+                  </p>
+                </div>
+                {refund.status === "pending" ? (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <Button size="sm" className="w-full" disabled={finalizeRefund.isPending} onClick={() => finalizeRefund.mutate({ id: refund.id, status: "completed" })}>
+                      {t("payments.markCompleted")}
+                    </Button>
+                    <Button size="sm" variant="outline" className="w-full" disabled={finalizeRefund.isPending} onClick={() => finalizeRefund.mutate({ id: refund.id, status: "rejected" })}>
+                      {t("payments.rejectRefund")}
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {t("payments.processedBy")}: {profileNames.get(refund.processed_by ?? "") ?? "—"}
+                  </p>
+                )}
               </article>
             ))}
           </div>
@@ -400,19 +456,22 @@ function PaymentsPage() {
                   <TableHead>{t("payments.order")}</TableHead>
                   <TableHead>{t("payments.reason")}</TableHead>
                   <TableHead>{t("payments.refundedBy")}</TableHead>
+                  <TableHead>{t("payments.refundStatusLabel")}</TableHead>
+                  <TableHead>{t("payments.processedAt")}</TableHead>
                   <TableHead className="text-right">{t("payments.amount")}</TableHead>
+                  <TableHead className="text-right">{t("payments.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {refundsQuery.isPending ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                       {t("common.loading")}
                     </TableCell>
                   </TableRow>
                 ) : refunds.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                       {t("payments.noRefunds")}
                     </TableCell>
                   </TableRow>
@@ -423,7 +482,21 @@ function PaymentsPage() {
                       <TableCell className="font-mono text-xs">#{refund.order_id.slice(0, 8).toUpperCase()}</TableCell>
                       <TableCell className="max-w-sm">{refund.reason}</TableCell>
                       <TableCell>{profileNames.get(refund.refunded_by) ?? "—"}</TableCell>
+                      <TableCell>
+                        <Badge variant={refund.status === "completed" ? "default" : refund.status === "rejected" ? "destructive" : "secondary"}>
+                          {t(msg("payments.refundStatus." + refund.status))}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm">{refund.processed_at ? formatDate(refund.processed_at, lang) : "—"}</TableCell>
                       <TableCell className="text-right font-semibold">{formatMoney(refund.amount, staff.restaurant.currency)}</TableCell>
+                      <TableCell className="text-right">
+                        {refund.status === "pending" ? (
+                          <div className="flex justify-end gap-2">
+                            <Button size="sm" disabled={finalizeRefund.isPending} onClick={() => finalizeRefund.mutate({ id: refund.id, status: "completed" })}>{t("payments.markCompleted")}</Button>
+                            <Button size="sm" variant="outline" disabled={finalizeRefund.isPending} onClick={() => finalizeRefund.mutate({ id: refund.id, status: "rejected" })}>{t("payments.rejectRefund")}</Button>
+                          </div>
+                        ) : "—"}
+                      </TableCell>
                     </TableRow>
                   ))
                 )}
@@ -440,7 +513,7 @@ function PaymentsPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("payments.refundTitle")}</DialogTitle>
-            <DialogDescription>{t("payments.refundDescription")}</DialogDescription>
+            <DialogDescription>{t("payments.refundPendingDescription")}</DialogDescription>
           </DialogHeader>
           {refundPayment ? (
             <form onSubmit={submitRefund} className="space-y-4">

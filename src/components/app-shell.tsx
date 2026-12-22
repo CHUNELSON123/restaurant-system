@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   ChefHat,
   ClipboardList,
+  FileText,
   LayoutDashboard,
   LogOut,
   Armchair,
@@ -41,6 +42,7 @@ const ICONS: Record<AppPath, LucideIcon> = {
   "/orders": ClipboardList,
   "/kitchen": ChefHat,
   "/payments": Wallet,
+  "/reports": FileText,
   "/tables": Armchair,
   "/menu": UtensilsCrossed,
   "/staff": Users,

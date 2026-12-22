@@ -6,6 +6,7 @@ export type AppPath =
   | "/orders"
   | "/kitchen"
   | "/payments"
+  | "/reports"
   | "/tables"
   | "/menu"
   | "/staff";
@@ -23,6 +24,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/orders", labelKey: "nav.orders", descriptionKey: "desc.orders", roles: ["owner", "waiter"] },
   { to: "/kitchen", labelKey: "nav.kitchen", descriptionKey: "desc.kitchen", roles: ["kitchen_staff"] },
   { to: "/payments", labelKey: "nav.payments", descriptionKey: "desc.payments", roles: ["owner"] },
+  { to: "/reports", labelKey: "nav.reports", descriptionKey: "desc.reports", roles: ["owner"] },
   { to: "/tables", labelKey: "nav.tables", descriptionKey: "desc.tables", roles: ["owner"] },
   { to: "/menu", labelKey: "nav.menu", descriptionKey: "desc.menu", roles: ["owner", "waiter"] },
   { to: "/staff", labelKey: "nav.staff", descriptionKey: "desc.staff", roles: ["owner"] },

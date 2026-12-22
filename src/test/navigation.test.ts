@@ -18,6 +18,7 @@ describe("role-based navigation", () => {
       "/dashboard",
       "/orders",
       "/payments",
+      "/reports",
       "/tables",
       "/menu",
       "/staff",
@@ -35,6 +36,9 @@ describe("role-based navigation", () => {
 
   it("keeps payment ledger and kitchen controls in their proper roles", () => {
     expect(canAccess("owner", "/payments")).toBe(true);
+    expect(canAccess("owner", "/reports")).toBe(true);
+    expect(canAccess("waiter", "/reports")).toBe(false);
+    expect(canAccess("kitchen_staff", "/reports")).toBe(false);
     expect(canAccess("waiter", "/payments")).toBe(false);
     expect(canAccess("kitchen_staff", "/payments")).toBe(false);
     expect(canAccess("kitchen_staff", "/kitchen")).toBe(true);
