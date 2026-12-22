@@ -43,6 +43,7 @@ type Refund = RefundBase & {
   processed_by: string | null;
 };
 const db = supabase as unknown as SupabaseClient;
+const msg = (value: string) => value as MessageKey;
 
 export const Route = createFileRoute("/_authenticated/payments")({
   head: () => ({
