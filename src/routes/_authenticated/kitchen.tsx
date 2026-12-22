@@ -126,7 +126,15 @@ function KitchenPage() {
       await qc.invalidateQueries({ queryKey });
       toast.success(t("kitchen.statusUpdated"));
     },
-    onError: () => toast.error(t("kitchen.updateFailed")),
+    onError: (error: unknown) => {
+      const message =
+        typeof error === "object" && error !== null && "message" in error && typeof error.message === "string"
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : t("kitchen.updateFailed");
+      toast.error(message || t("kitchen.updateFailed"));
+    },
   });
 
   function reportIssue(event: FormEvent<HTMLFormElement>) {
