@@ -27,8 +27,8 @@ interface Order { id: string; restaurant_id: string; dining_table_id: string | n
 interface Item { id: string; order_id: string; item_name: string; unit_price: number; quantity: number; line_total: number; notes: string | null; kitchen_status: ItemStatus; is_paid: boolean; order_change_id: string | null; kitchen_note: string | null }
 interface DiningTable { id: string; label: string; is_active: boolean }
 interface MenuItem { id: string; name: string; description: string | null; price: number; category: string | null; is_available: boolean; is_active: boolean; image_url: string | null }
-interface Payment { id: string; amount: number; method: Method; mobile_money_provider: Provider | null; order_change_id: string | null; external_reference: string | null; created_at: string }
-interface Change { id: string; change_type: string; created_at: string }
+interface Payment { id: string; amount: number; method: Method; mobile_money_provider: Provider | null; order_change_id: string | null; external_reference: string | null; recorded_by: string; created_at: string }
+interface Change { id: string; change_type: string; changed_by: string | null; details: Record<string, unknown>; created_at: string }
 interface Details { order: Order; items: Item[]; payments: Payment[]; changes: Change[] }
 interface DraftLine { id: number; menuId: string; qty: string; notes: string }
 
@@ -103,6 +103,14 @@ function OrdersPage() {
       return (data ?? []) as MenuItem[];
     },
   });
+  const profilesQuery = useQuery({
+    queryKey: ["order-profile-names", restaurantId],
+    queryFn: async () => {
+      const { data, error } = await db.from("profiles").select("id,full_name").eq("restaurant_id", restaurantId);
+      if (error) throw error;
+      return (data ?? []) as { id: string; full_name: string }[];
+    },
+  });
   const detailQuery = useQuery({
     queryKey: ["order-details", selectedId],
     enabled: Boolean(selectedId),
@@ -112,7 +120,7 @@ function OrdersPage() {
         db.from("orders").select("*").eq("id", selectedId).eq("restaurant_id", restaurantId).single(),
         db.from("order_items").select("*").eq("order_id", selectedId).eq("restaurant_id", restaurantId).order("created_at"),
         db.from("payments").select("*").eq("order_id", selectedId).eq("restaurant_id", restaurantId).order("created_at"),
-        db.from("order_changes").select("id,change_type,created_at").eq("order_id", selectedId).eq("restaurant_id", restaurantId).order("created_at", { ascending: false }).limit(40),
+        db.from("order_changes").select("id,change_type,changed_by,details,created_at").eq("order_id", selectedId).eq("restaurant_id", restaurantId).order("created_at", { ascending: false }).limit(40),
       ]);
       if (o.error) throw o.error;
       if (i.error) throw i.error;
@@ -127,6 +135,10 @@ function OrdersPage() {
   const activeTables = tables.filter((x) => x.is_active);
   const menu = menuQuery.data ?? [];
   const details = detailQuery.data;
+  const profileNames = useMemo(
+    () => new Map((profilesQuery.data ?? []).map((profile) => [profile.id, profile.full_name])),
+    [profilesQuery.data],
+  );
   const isWaiter = staff.role === "waiter";
   const isOwner = staff.role === "owner";
   const tableLabels = useMemo(() => new Map(tables.map((x) => [x.id, x.label])), [tables]);
@@ -509,15 +521,21 @@ function OrdersPage() {
 
     <Dialog open={Boolean(selectedId)} onOpenChange={(open) => { if (!open) { setSelectedId(null); setOpenPaymentWhenLoaded(false); } }}><DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto sm:max-h-[calc(100dvh-2rem)] sm:max-w-4xl">
       {detailQuery.isPending ? <p className="p-8 text-center text-muted-foreground">{t("common.loading")}</p> : detailQuery.isError || !details ? <p className="p-8 text-center text-destructive">{t("common.error")}</p> : <>
-        <DialogHeader><DialogTitle>{t("orders.order")} #{details.order.id.slice(0, 8).toUpperCase()}</DialogTitle><DialogDescription>{tableLabels.get(details.order.dining_table_id ?? "") ?? "—"} · {dateTime(details.order.created_at, lang)}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{t("orders.order")} #{details.order.id.slice(0, 8).toUpperCase()}</DialogTitle><DialogDescription>{tableLabels.get(details.order.dining_table_id ?? "") ?? "—"} · {dateTime(details.order.created_at, lang)} · {t("orders.createdBy")}: {profileNames.get(details.order.created_by) ?? "—"}</DialogDescription></DialogHeader>
         <div className="flex flex-wrap gap-2"><Badge variant={statusVariant(details.order.status)}>{t(msg("orders.status." + details.order.status))}</Badge><Badge variant={statusVariant(details.order.payment_status)}>{t(msg("orders.payment." + details.order.payment_status))}</Badge></div>
         <section className="space-y-3"><div className="flex items-center justify-between"><h3 className="font-display font-semibold">{t("orders.items")}</h3><p className="font-display text-lg font-semibold">{money(details.order.total_amount, staff.restaurant.currency)}</p></div><div className="divide-y divide-border rounded-lg border border-border">{details.items.length === 0 ? <p className="p-4 text-sm text-muted-foreground">{t("orders.noItems")}</p> : details.items.map((item) => <OrderItemLine key={item.id} item={item} currency={staff.restaurant.currency} t={t} canEdit={isWaiter && !closed} onQuantity={(quantity) => updateQuantity.mutate({ id: item.id, quantity })} onRemove={() => removeItem.mutate(item)} onServe={() => serveItem.mutate(item.id)} busy={updateQuantity.isPending || removeItem.isPending || serveItem.isPending} />)}</div></section>
         {isWaiter && !closed ? <section className="space-y-3 rounded-lg border border-border p-4"><h3 className="font-semibold">{t("orders.addItemToOrder")}</h3><div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_90px_auto]"><select value={addMenuId} onChange={(e) => setAddMenuId(e.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-sm"><option value="">{t("orders.selectMenuItem")}</option>{menu.map((x) => <option key={x.id} value={x.id}>{x.name} · {money(x.price, staff.restaurant.currency)}</option>)}</select><Input type="number" min="1" step="1" value={addQty} onChange={(e) => setAddQty(e.target.value)} aria-label={t("orders.quantity")} /><Button onClick={() => addItem.mutate()} disabled={!addMenuId || addItem.isPending}><Plus />{t("orders.addItem")}</Button></div><Input placeholder={t("orders.itemNotes")} value={addNotes} onChange={(e) => setAddNotes(e.target.value)} /><p className="text-xs text-muted-foreground">{t("orders.addItemPaymentHint")}</p></section> : null}
         {isWaiter && details.order.status === "draft" && details.items.length > 0 ? <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"><div><p className="font-medium">{t("orders.draftOrder")}</p><p className="text-sm text-muted-foreground">{t("orders.draftPaymentHint")}</p></div><Button onClick={() => submitDraft.mutate()} disabled={submitDraft.isPending}>{t("orders.sendForPayment")}</Button></section> : null}
         {isWaiter && details.order.status === "awaiting_payment" && initialDue > 0 ? <PaymentDue title={t("orders.initialPaymentDue")} due={initialDue} currency={staff.restaurant.currency} label={t("orders.confirmPayment")} onClick={() => openPayment(null, initialDue)} /> : null}
         {isWaiter && additionalGroups.length > 0 ? <section className="space-y-3"><h3 className="font-semibold">{t("orders.additionalPaymentsDue")}</h3>{additionalGroups.map((x) => <PaymentDue key={x.id} title={x.name} due={x.due} currency={staff.restaurant.currency} label={t("orders.confirmPayment")} onClick={() => openPayment(x.id, x.due)} />)}</section> : null}
-        {details.payments.length > 0 ? <section className="space-y-2"><h3 className="font-semibold">{t("orders.paymentHistory")}</h3><div className="divide-y divide-border rounded-lg border border-border">{details.payments.map((p) => <div key={p.id} className="flex items-center justify-between gap-3 p-3 text-sm"><div><p className="font-medium">{p.method === "cash" ? t("orders.cash") : t("orders.mobileMoney") + " · " + (p.mobile_money_provider ?? "").toUpperCase()}</p><p className="text-xs text-muted-foreground">{dateTime(p.created_at, lang)}</p>{p.external_reference ? <p className="text-xs text-muted-foreground">{p.external_reference}</p> : null}</div><p className="font-semibold">{money(p.amount, staff.restaurant.currency)}</p></div>)}</div></section> : null}
-        {details.changes.length > 0 ? <section className="space-y-2"><h3 className="font-semibold">{t("orders.changeHistory")}</h3><div className="divide-y divide-border rounded-lg border border-border">{details.changes.map((c) => <div key={c.id} className="flex items-center justify-between gap-3 p-3 text-sm"><span>{t(msg("orders.change." + c.change_type))}</span><span className="text-xs text-muted-foreground">{dateTime(c.created_at, lang)}</span></div>)}</div></section> : null}
+        {details.payments.length > 0 ? <section className="space-y-2"><h3 className="font-semibold">{t("orders.paymentHistory")}</h3><div className="divide-y divide-border rounded-lg border border-border">{details.payments.map((p) => <div key={p.id} className="flex items-center justify-between gap-3 p-3 text-sm"><div><p className="font-medium">{p.method === "cash" ? t("orders.cash") : t("orders.mobileMoney") + " · " + (p.mobile_money_provider ?? "").toUpperCase()}</p><p className="text-xs text-muted-foreground">{dateTime(p.created_at, lang)}</p>{p.external_reference ? <p className="text-xs text-muted-foreground">{p.external_reference}</p> : null}<p className="text-xs text-muted-foreground">{t("orders.confirmedBy")}: {profileNames.get(p.recorded_by) ?? "—"}</p></div><p className="font-semibold">{money(p.amount, staff.restaurant.currency)}</p></div>)}</div></section> : null}
+        {details.changes.length > 0 ? <section className="space-y-2"><h3 className="font-semibold">{t("orders.changeHistory")}</h3><div className="divide-y divide-border rounded-lg border border-border">{details.changes.map((c) => {
+          const itemName = typeof c.details.item_name === "string" ? c.details.item_name : null;
+          const transition = typeof c.details.from === "string" && typeof c.details.to === "string" ? `${c.details.from} → ${c.details.to}` : null;
+          const quantityChange = typeof c.details.quantity_from === "number" && typeof c.details.quantity_to === "number" ? `${c.details.quantity_from} → ${c.details.quantity_to}` : null;
+          const summary = [itemName, transition, quantityChange].filter(Boolean).join(" · ");
+          return <div key={c.id} className="flex flex-col gap-1 p-3 text-sm sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><p className="font-medium">{t(msg("orders.change." + c.change_type))}</p>{summary ? <p className="mt-1 break-words text-muted-foreground">{summary}</p> : null}<p className="mt-1 text-xs text-muted-foreground">{t("orders.changedBy")}: {profileNames.get(c.changed_by ?? "") ?? "—"}</p></div><span className="shrink-0 text-xs text-muted-foreground">{dateTime(c.created_at, lang)}</span></div>;
+        })}</div></section> : null}
         {details.order.notes ? <p className="text-sm text-muted-foreground">{t("orders.orderNotes")}: {details.order.notes}</p> : null}
         <DialogFooter className="flex-wrap"><Button type="button" variant="outline" onClick={() => void refreshOrder()}>{t("common.retry")}</Button>{canCancel ? <Button type="button" variant="destructive" onClick={() => setCancelOpen(true)}>{t("orders.cancelOrder")}</Button> : null}</DialogFooter>
       </>}
