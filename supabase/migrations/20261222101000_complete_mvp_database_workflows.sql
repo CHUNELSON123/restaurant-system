@@ -22,7 +22,7 @@ DECLARE
   _line jsonb;
   _menu_item_id uuid;
   _quantity integer;
-  _notes text;
+  _line_notes text;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Sign in as a Waiter to create an order';
@@ -79,7 +79,7 @@ BEGIN
 
     _menu_item_id := (_line ->> 'menu_item_id')::uuid;
     _quantity := (_line ->> 'quantity')::integer;
-    _notes := NULLIF(left(btrim(coalesce(_line ->> 'notes', '')), 500), '');
+    _line_notes := NULLIF(left(btrim(coalesce(_line ->> 'notes', '')), 500), '');
 
     IF _quantity < 1 OR _quantity > 99 THEN
       RAISE EXCEPTION 'Meal quantity must be between 1 and 99';
@@ -108,7 +108,7 @@ BEGIN
       _restaurant_id,
       _menu_item_id,
       _quantity,
-      _notes
+      _line_notes
     );
   END LOOP;
 
