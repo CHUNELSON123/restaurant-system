@@ -23,7 +23,7 @@ type Status = "draft" | "awaiting_payment" | "submitted" | "preparing" | "ready"
 type ItemStatus = "awaiting_payment" | "submitted" | "preparing" | "ready" | "issue_reported" | "served" | "cancelled";
 type Method = "cash" | "mobile_money";
 type Provider = "mtn" | "orange";
-interface Order { id: string; restaurant_id: string; dining_table_id: string | null; status: Status; payment_status: string; total_amount: number; notes: string | null; created_at: string }
+interface Order { id: string; restaurant_id: string; dining_table_id: string | null; created_by: string; status: Status; payment_status: string; total_amount: number; notes: string | null; created_at: string }
 interface Item { id: string; order_id: string; item_name: string; unit_price: number; quantity: number; line_total: number; notes: string | null; kitchen_status: ItemStatus; is_paid: boolean; order_change_id: string | null; kitchen_note: string | null }
 interface DiningTable { id: string; label: string; is_active: boolean }
 interface MenuItem { id: string; name: string; description: string | null; price: number; category: string | null; is_available: boolean; is_active: boolean; image_url: string | null }
@@ -530,12 +530,12 @@ function OrdersPage() {
         {isWaiter && additionalGroups.length > 0 ? <section className="space-y-3"><h3 className="font-semibold">{t("orders.additionalPaymentsDue")}</h3>{additionalGroups.map((x) => <PaymentDue key={x.id} title={x.name} due={x.due} currency={staff.restaurant.currency} label={t("orders.confirmPayment")} onClick={() => openPayment(x.id, x.due)} />)}</section> : null}
         {details.payments.length > 0 ? <section className="space-y-2"><h3 className="font-semibold">{t("orders.paymentHistory")}</h3><div className="divide-y divide-border rounded-lg border border-border">{details.payments.map((p) => <div key={p.id} className="flex items-center justify-between gap-3 p-3 text-sm"><div><p className="font-medium">{p.method === "cash" ? t("orders.cash") : t("orders.mobileMoney") + " · " + (p.mobile_money_provider ?? "").toUpperCase()}</p><p className="text-xs text-muted-foreground">{dateTime(p.created_at, lang)}</p>{p.external_reference ? <p className="text-xs text-muted-foreground">{p.external_reference}</p> : null}<p className="text-xs text-muted-foreground">{t("orders.confirmedBy")}: {profileNames.get(p.recorded_by) ?? "—"}</p></div><p className="font-semibold">{money(p.amount, staff.restaurant.currency)}</p></div>)}</div></section> : null}
         {details.changes.length > 0 ? <section className="space-y-2"><h3 className="font-semibold">{t("orders.changeHistory")}</h3><div className="divide-y divide-border rounded-lg border border-border">{details.changes.map((c) => {
-          const itemName = typeof c.details.item_name === "string" ? c.details.item_name : null;
-          const transition = typeof c.details.from === "string" && typeof c.details.to === "string" ? `${c.details.from} → ${c.details.to}` : null;
-          const quantityChange = typeof c.details.quantity_from === "number" && typeof c.details.quantity_to === "number" ? `${c.details.quantity_from} → ${c.details.quantity_to}` : null;
+          const itemName = typeof c.details["item_name"] === "string" ? c.details["item_name"] : null;
+          const transition = typeof c.details["from"] === "string" && typeof c.details["to"] === "string" ? `${c.details["from"]} → ${c.details["to"]}` : null;
+          const quantityChange = typeof c.details["quantity_from"] === "number" && typeof c.details["quantity_to"] === "number" ? `${c.details["quantity_from"]} → ${c.details["quantity_to"]}` : null;
           const summary = [itemName, transition, quantityChange].filter(Boolean).join(" · ");
-          const refundDue = typeof c.details.refund_amount_due === "number" ? c.details.refund_amount_due : 0;
-          const refundReview = c.details.refund_review_required === true;
+          const refundDue = typeof c.details["refund_amount_due"] === "number" ? c.details["refund_amount_due"] : 0;
+          const refundReview = c.details["refund_review_required"] === true;
           return <div key={c.id} className="flex flex-col gap-1 p-3 text-sm sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><p className="font-medium">{t(msg("orders.change." + c.change_type))}</p>{summary ? <p className="mt-1 break-words text-muted-foreground">{summary}</p> : null}{refundReview ? <p className="mt-1 text-xs font-medium text-destructive">{t("orders.refundReviewRequired")}: {money(refundDue, staff.restaurant.currency)}</p> : null}<p className="mt-1 text-xs text-muted-foreground">{t("orders.changedBy")}: {profileNames.get(c.changed_by ?? "") ?? "—"}</p></div><span className="shrink-0 text-xs text-muted-foreground">{dateTime(c.created_at, lang)}</span></div>;
         })}</div></section> : null}
         {details.order.notes ? <p className="text-sm text-muted-foreground">{t("orders.orderNotes")}: {details.order.notes}</p> : null}
