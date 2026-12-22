@@ -184,7 +184,7 @@ function PaymentsPage() {
         queryClient.invalidateQueries({ queryKey: ["dashboard-refunds-today", staff.restaurant.id] }),
         queryClient.invalidateQueries({ queryKey: ["dashboard-orders", staff.restaurant.id] }),
       ]);
-      toast.success(t("payments.refundRecorded"));
+      toast.success(t("payments.pendingRefundRecorded"));
       closeRefundDialog();
     },
     onError: (error: Error) => toast.error(error.message || t("payments.refundFailed")),
@@ -464,13 +464,13 @@ function PaymentsPage() {
               <TableBody>
                 {refundsQuery.isPending ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                       {t("common.loading")}
                     </TableCell>
                   </TableRow>
                 ) : refunds.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                       {t("payments.noRefunds")}
                     </TableCell>
                   </TableRow>
