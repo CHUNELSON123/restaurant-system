@@ -48,6 +48,7 @@ const SOUND_ENABLED_KEY = "restaurant-staff-notification-sound-enabled";
 const SOUND_VOLUME_KEY = "restaurant-staff-notification-sound-volume";
 
 function readSoundEnabledPreference() {
+  if (typeof window === "undefined") return true;
   try {
     return window.localStorage.getItem(SOUND_ENABLED_KEY) !== "off";
   } catch {
@@ -56,6 +57,7 @@ function readSoundEnabledPreference() {
 }
 
 function readSoundVolumePreference() {
+  if (typeof window === "undefined") return 1;
   try {
     const saved = Number(window.localStorage.getItem(SOUND_VOLUME_KEY));
     return Number.isFinite(saved) && saved >= 0.35 && saved <= 1 ? saved : 1;
@@ -226,6 +228,8 @@ export function StaffNotifications() {
   }, [
     canReceiveNotifications,
     desktopPermission,
+    soundEnabled,
+    soundVolume,
     navigate,
     queryClient,
     staff.restaurant.id,
