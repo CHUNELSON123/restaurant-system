@@ -14,7 +14,7 @@ Run database and end-to-end checks against a disposable Supabase project first. 
 ## Role boundaries
 
 1. **Owner**
-   - Owner can open Dashboard, Orders, Payments/Refunds, Tables, Menu and Staff.
+   - Owner can open Dashboard, Orders, Payments/Refunds, Reports, Tables, Menu and Staff.
    - Owner cannot open the Kitchen workspace.
    - Owner can view and filter all restaurant orders and inspect order items, payment history and order-change history.
    - Owner cannot create an order, add/remove/change order items, confirm a payment, mark meals served, or update kitchen preparation statuses.
@@ -22,7 +22,7 @@ Run database and end-to-end checks against a disposable Supabase project first. 
    - Owner can record a refund separately after money has actually been returned externally.
 
 2. **Waiter**
-   - Waiter can open Dashboard, Orders and the read-only Available Menu.
+   - Waiter can open Dashboard, Orders and Available Menu. The menu is read-only for management controls but supports meal selection and order-basket creation.
    - Waiter cannot open Payments ledger/refund management, Tables management, Staff management or Kitchen workspace.
    - Waiter can create dine-in orders, select an existing active table, review meals and quantities, and edit/cancel unpaid orders.
    - Waiter can confirm external Cash, MTN Mobile Money or Orange Money payments. The payment record identifies the Waiter and uses one method/provider for the order and its additions.
@@ -42,11 +42,10 @@ Run database and end-to-end checks against a disposable Supabase project first. 
 ## Customer selection on the Waiter's device
 
 4. **Customer-assisted menu selection**
-   - Waiter signs in and opens New Order, then chooses the "Let customer choose" mode.
-   - Customer can browse active and available meals, read descriptions, see prices/photos, add or reduce quantities and see a running basket total.
-   - Customer selection mode stays inside the logged-in Waiter session. It has no customer login, public customer route, payment control, staff navigation or database write permission.
-   - When the customer finishes, Waiter takes back the device, reviews the basket and table number, adjusts notes/quantities if needed, and explicitly creates the order.
-   - The order is attributed to the authenticated Waiter, not the customer.
+   - Waiter signs in and opens Available Menu. The customer can browse active and available meals, read descriptions, see prices/photos, add or reduce quantities and view a running basket total on the Waiter's device.
+   - The Waiter reviews the selection, chooses an active table, optionally adds order notes and creates the order. The New Order page also retains a "Let customer choose" handover mode.
+   - Customer selection stays inside the logged-in Waiter session. There is no customer login, public customer route, payment control or staff navigation.
+   - The order is created and attributed to the authenticated Waiter, not the customer.
 
 ## Order and payment lifecycle
 
@@ -71,6 +70,14 @@ Run database and end-to-end checks against a disposable Supabase project first. 
    - Waiter cannot cancel a paid/partially paid order.
    - Owner cancellation requires a reason; original payments remain untouched and refunds remain separate records.
    - A refund may be marked completed only after the money has actually been returned externally.
+
+## Refund lifecycle and Owner reporting
+
+9. **Refunds and reporting**
+   - Owner records a refund as Pending after deciding a refund is due; this does not reduce net recorded receipts.
+   - Only after returning the money outside the app does Owner mark the refund Completed. Owner may mark an unprocessed Pending refund Rejected.
+   - Completed refunds reduce net recorded receipts; Pending and Rejected refunds do not.
+   - Owner Reports date filters use recorded payment dates and refund processing dates, and show Cash, MTN Mobile Money and Orange Money separately.
 
 ## Generated types and deployment
 
