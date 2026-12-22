@@ -20,6 +20,10 @@ DECLARE
 BEGIN
   _definition := pg_get_functiondef('public.order_items_prepare()'::regprocedure);
 
+  -- pg_get_functiondef may preserve CRLF line endings from an existing deployment.
+  -- Normalize before matching the SQL fragment so the guard is portable.
+  _definition := replace(_definition, E'\r\n', E'\n');
+
   IF position(_old_guard IN _definition) = 0 THEN
     RAISE EXCEPTION 'Could not find the expected kitchen update guard in public.order_items_prepare(); refusing to alter an unknown trigger definition';
   END IF;
