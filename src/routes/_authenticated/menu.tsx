@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Check, Pencil, Plus, Search, UtensilsCrossed } from "lucide-react";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { Check, Minus, Pencil, Plus, Search, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { toast } from "sonner";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -39,6 +39,11 @@ interface MenuFormValues {
   price: number;
   image_url: string | null;
 }
+interface DiningTable {
+  id: string;
+  label: string;
+  is_active: boolean;
+}
 
 export const Route = createFileRoute("/_authenticated/menu")({
   head: () => ({ meta: [{ title: "Menu · Restaurant Sales & Orders" }, { name: "robots", content: "noindex" }] }),
@@ -56,6 +61,7 @@ function MenuPage() {
   const staff = useStaff();
   const { t } = useI18n();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const isOwner = staff.role === "owner";
   const queryKey = ["menu-items", staff.restaurant.id] as const;
 
@@ -68,6 +74,10 @@ function MenuPage() {
   const [category, setCategory] = useState("");
   const [price, setPrice] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [selectedQuantities, setSelectedQuantities] = useState<Record<string, number>>({});
+  const [selectionOpen, setSelectionOpen] = useState(false);
+  const [selectedTableId, setSelectedTableId] = useState("");
+  const [orderNotes, setOrderNotes] = useState("");
 
   const menuQuery = useQuery({
     queryKey,
@@ -77,6 +87,21 @@ function MenuPage() {
       const { data, error } = await request.order("category").order("name");
       if (error) throw error;
       return (data ?? []) as MenuItem[];
+    },
+  });
+
+  const tablesQuery = useQuery({
+    queryKey: ["menu-order-tables", staff.restaurant.id],
+    enabled: !isOwner,
+    queryFn: async () => {
+      const { data, error } = await db
+        .from("dining_tables")
+        .select("id,label,is_active")
+        .eq("restaurant_id", staff.restaurant.id)
+        .eq("is_active", true)
+        .order("label");
+      if (error) throw error;
+      return (data ?? []) as DiningTable[];
     },
   });
 
@@ -92,6 +117,73 @@ function MenuPage() {
       return matchesText && (categoryFilter === "all" || item.category === categoryFilter);
     });
   }, [items, search, categoryFilter]);
+
+  const selectedLines = useMemo(
+    () => items
+      .filter((item) => (selectedQuantities[item.id] ?? 0) > 0)
+      .map((item) => ({ item, quantity: selectedQuantities[item.id] })),
+    [items, selectedQuantities],
+  );
+  const selectedItemCount = selectedLines.reduce((sum, line) => sum + line.quantity, 0);
+  const selectedTotal = selectedLines.reduce((sum, line) => sum + line.item.price * line.quantity, 0);
+  const activeTables = tablesQuery.data ?? [];
+
+  function changeQuantity(itemId: string, change: number) {
+    setSelectedQuantities((current) => {
+      const next = Math.max(0, (current[itemId] ?? 0) + change);
+      const updated = { ...current };
+      if (next === 0) delete updated[itemId];
+      else updated[itemId] = next;
+      return updated;
+    });
+  }
+
+  const createSelectionOrder = useMutation({
+    mutationFn: async () => {
+      if (!selectedTableId) throw new Error(t("orders.tableRequired"));
+      if (selectedLines.length === 0) throw new Error(t("orders.atLeastOneItem"));
+      if (selectedLines.some((line) => !Number.isSafeInteger(line.quantity) || line.quantity < 1)) {
+        throw new Error(t("orders.invalidQuantity"));
+      }
+      const orderResult = await db.from("orders").insert({
+        restaurant_id: staff.restaurant.id,
+        dining_table_id: selectedTableId,
+        created_by: staff.userId,
+        notes: orderNotes.trim() || null,
+      }).select("id").single();
+      if (orderResult.error) throw orderResult.error;
+
+      const orderId = String(orderResult.data.id);
+      const itemResult = await db.from("order_items").insert(
+        selectedLines.map(({ item, quantity }) => ({
+          order_id: orderId,
+          restaurant_id: staff.restaurant.id,
+          menu_item_id: item.id,
+          quantity,
+          notes: null,
+        })),
+      );
+      if (itemResult.error) throw itemResult.error;
+
+      const statusResult = await db.from("orders")
+        .update({ status: "awaiting_payment" })
+        .eq("id", orderId)
+        .eq("restaurant_id", staff.restaurant.id);
+      return { orderId, warning: Boolean(statusResult.error) };
+    },
+    onSuccess: async ({ warning }) => {
+      await qc.invalidateQueries({ queryKey: ["orders", staff.restaurant.id] });
+      setSelectedQuantities({});
+      setSelectedTableId("");
+      setOrderNotes("");
+      setSelectionOpen(false);
+      toast[warning ? "error" : "success"](
+        warning ? t("orders.createdNeedsAttention") : t("orders.created"),
+      );
+      await navigate({ to: "/orders" });
+    },
+    onError: (error: Error) => toast.error(error.message || t("common.error")),
+  });
 
   const saveItem = useMutation({
     mutationFn: async (values: MenuFormValues) => {
@@ -260,9 +352,19 @@ function MenuPage() {
                     </div>
                   </>
                 ) : (
-                  <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                  <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
                     <Badge variant="default"><Check />{t("menu.available")}</Badge>
-                    <span className="text-sm text-muted-foreground">{t("menu.availableToOrder")}</span>
+                    {(selectedQuantities[item.id] ?? 0) === 0 ? (
+                      <Button size="sm" onClick={() => changeQuantity(item.id, 1)}>
+                        <Plus />{t("orders.addItem")}
+                      </Button>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <Button type="button" size="icon" variant="outline" aria-label={t("orders.quantity") + " - " + item.name} onClick={() => changeQuantity(item.id, -1)}><Minus /></Button>
+                        <span className="min-w-6 text-center text-sm font-semibold tabular-nums">{selectedQuantities[item.id]}</span>
+                        <Button type="button" size="icon" variant="outline" aria-label={t("orders.quantity") + " + " + item.name} onClick={() => changeQuantity(item.id, 1)}><Plus /></Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>
@@ -270,6 +372,89 @@ function MenuPage() {
           ))}
         </div>
       )}
+
+      {!isOwner && selectedItemCount > 0 ? (
+        <div className="sticky bottom-3 z-20 mt-6">
+          <div className="mx-auto flex max-w-3xl flex-col gap-3 rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="rounded-lg bg-primary/10 p-2 text-primary"><ShoppingBag className="size-5" /></div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{selectedItemCount} {t("orders.itemsSelected")}</p>
+                <p className="text-sm text-muted-foreground">{formatPrice(selectedTotal, staff.restaurant.currency)}</p>
+              </div>
+            </div>
+            <Button className="w-full sm:w-auto" onClick={() => setSelectionOpen(true)}>
+              {t("orders.waiterReview")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {!isOwner ? (
+        <Dialog open={selectionOpen} onOpenChange={setSelectionOpen}>
+          <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto sm:max-h-[calc(100dvh-2rem)] sm:max-w-xl">
+            <DialogHeader>
+              <DialogTitle>{t("orders.waiterReview")}</DialogTitle>
+              <DialogDescription>{t("orders.customerSubtitle")}</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              {selectedLines.map(({ item, quantity }) => (
+                <div key={item.id} className="flex min-w-0 items-center gap-3 rounded-lg border border-border p-2">
+                  {item.image_url ? (
+                    <img src={item.image_url} alt="" className="size-14 shrink-0 rounded-md object-cover" />
+                  ) : (
+                    <div className="flex size-14 shrink-0 items-center justify-center rounded-md bg-muted"><UtensilsCrossed className="size-5 text-muted-foreground" /></div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{item.name}</p>
+                    <p className="text-xs text-muted-foreground">{formatPrice(item.price * quantity, staff.restaurant.currency)}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button type="button" size="icon" variant="outline" aria-label={t("orders.quantity") + " - " + item.name} onClick={() => changeQuantity(item.id, -1)}><Minus /></Button>
+                    <span className="min-w-6 text-center text-sm font-semibold tabular-nums">{quantity}</span>
+                    <Button type="button" size="icon" variant="outline" aria-label={t("orders.quantity") + " + " + item.name} onClick={() => changeQuantity(item.id, 1)}><Plus /></Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-2 border-t border-border pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-muted-foreground">{t("orders.total")}</span>
+                <span className="text-lg font-semibold">{formatPrice(selectedTotal, staff.restaurant.currency)}</span>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="menu-order-table">{t("orders.table")}</Label>
+                <select
+                  id="menu-order-table"
+                  value={selectedTableId}
+                  onChange={(event) => setSelectedTableId(event.target.value)}
+                  className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  required
+                >
+                  <option value="">{t("orders.selectTable")}</option>
+                  {activeTables.map((table) => <option key={table.id} value={table.id}>{table.label}</option>)}
+                </select>
+                {tablesQuery.isError ? <p className="text-xs text-destructive">{t("common.error")}</p> : null}
+                {!tablesQuery.isPending && activeTables.length === 0 ? <p className="text-xs text-destructive">{t("orders.noActiveTables")}</p> : null}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="menu-order-notes">{t("orders.orderNotes")}</Label>
+                <Textarea id="menu-order-notes" rows={2} value={orderNotes} onChange={(event) => setOrderNotes(event.target.value)} maxLength={500} />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setSelectionOpen(false)}>{t("common.cancel")}</Button>
+              <Button
+                type="button"
+                disabled={!selectedTableId || activeTables.length === 0 || createSelectionOrder.isPending || tablesQuery.isPending}
+                onClick={() => createSelectionOrder.mutate()}
+              >
+                {createSelectionOrder.isPending ? t("common.saving") : t("orders.createAndRequestPayment")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       {isOwner ? (
         <Dialog open={dialogOpen} onOpenChange={(open) => open ? setDialogOpen(true) : closeDialog()}>
