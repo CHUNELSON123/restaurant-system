@@ -104,6 +104,7 @@ export interface FileRoutesByTo {
   '/menu': typeof AuthenticatedMenuRoute
   '/orders': typeof AuthenticatedOrdersRoute
   '/payments': typeof AuthenticatedPaymentsRoute
+  '/reports': typeof AuthenticatedReportsRoute
   '/staff': typeof AuthenticatedStaffRoute
   '/tables': typeof AuthenticatedTablesRoute
 }
@@ -146,6 +147,7 @@ export interface FileRouteTypes {
     | '/menu'
     | '/orders'
     | '/payments'
+    | '/reports'
     | '/staff'
     | '/tables'
   id:
