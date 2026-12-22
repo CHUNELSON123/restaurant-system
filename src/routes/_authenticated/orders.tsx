@@ -534,7 +534,7 @@ function OrdersPage() {
 
 function PaymentDue({ title, due, currency, label, onClick }: { title: string; due: number; currency: string; label: string; onClick: () => void }) {
   const { t } = useI18n();
-  return <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"><div><p className="font-medium">{title}</p><p className="text-sm text-muted-foreground">{t("orders.paymentDue")}: {money(due, currency)}</p></div><Button onClick={onClick}><Wallet />{label}</Button></div>;
+  return <div className="grid grid-cols-1 gap-3 rounded-lg border border-border p-3 sm:flex sm:items-center sm:justify-between sm:p-4"><div className="min-w-0"><p className="font-medium">{title}</p><p className="text-sm text-muted-foreground">{t("orders.paymentDue")}: {money(due, currency)}</p></div><Button className="w-full sm:w-auto" onClick={onClick}><Wallet />{label}</Button></div>;
 }
 function OrderItemLine({ item, currency, t, canEdit, onQuantity, onRemove, onServe, busy }: {
   item: Item; currency: string; t: (key: MessageKey) => string; canEdit: boolean;
