@@ -236,7 +236,7 @@ function StaffPage() {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <span className="text-xs text-muted-foreground">{member.isActive ? t("staff.active") : t("staff.inactive")}</span>
+              <span className="text-xs text-muted-foreground">{member.isActive ? t("staff.active") : t("menu.inactive")}</span>
               <Switch
                 aria-label={`${t("staff.active")}: ${member.fullName}`}
                 checked={member.isActive}
