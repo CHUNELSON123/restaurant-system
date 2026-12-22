@@ -126,6 +126,11 @@ REVOKE EXECUTE ON FUNCTION public.create_waiter_order(uuid, text, jsonb)
 GRANT EXECUTE ON FUNCTION public.create_waiter_order(uuid, text, jsonb)
   TO authenticated, service_role;
 
+-- Prevent clients from bypassing the atomic order-creation RPC and leaving
+-- incomplete Draft rows or orders without a valid active table.
+REVOKE INSERT ON public.orders FROM authenticated;
+DROP POLICY IF EXISTS "Waiters create orders" ON public.orders;
+
 -- ---------------------------------------------------------------------------
 -- Recalculate order payment state using completed refunds only.
 -- Pending refunds reserve refundable balance but do not reduce recorded net
