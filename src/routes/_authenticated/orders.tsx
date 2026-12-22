@@ -336,15 +336,53 @@ function OrdersPage() {
       description={t(isOwner ? "orders.ownerReadOnly" : "orders.description")}
       action={isWaiter ? <Button size="lg" onClick={newOrder}><Plus />{t("orders.newOrder")}</Button> : undefined}
     />
-    <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-      <div className="relative flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label={t("orders.search")} placeholder={t("orders.search")} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" /></div>
-      <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={t("orders.filterStatus")} className="h-9 rounded-md border border-input bg-background px-3 text-sm sm:w-56">
+    <div className="mb-4 flex min-w-0 flex-col gap-2 sm:flex-row">
+      <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label={t("orders.search")} placeholder={t("orders.search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-11 pl-9" /></div>
+      <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={t("orders.filterStatus")} className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-56">
         <option value="all">{t("orders.allStatuses")}</option>
         {(["draft", "awaiting_payment", "submitted", "preparing", "ready", "served", "cancelled"] as Status[]).map((s) => <option key={s} value={s}>{t(msg("orders.status." + s))}</option>)}
       </select>
     </div>
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
-      <Table><TableHeader><TableRow><TableHead>{t("orders.order")}</TableHead><TableHead>{t("orders.table")}</TableHead><TableHead>{t("orders.date")}</TableHead><TableHead>{t("orders.statusLabel")}</TableHead><TableHead>{t("orders.paymentStatus")}</TableHead><TableHead className="text-right">{t("orders.total")}</TableHead><TableHead className="text-right">{t("orders.actions")}</TableHead></TableRow></TableHeader><TableBody>
+    <div className="grid gap-3 lg:hidden">
+      {ordersQuery.isPending ? (
+        <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">{t("common.loading")}</div>
+      ) : ordersQuery.isError ? (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">{t("common.error")}</div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center">
+          <p className="font-medium">{t("orders.empty")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("orders.emptyHint")}</p>
+        </div>
+      ) : filtered.map((order) => (
+        <article key={order.id} className="min-w-0 rounded-xl border border-border bg-card p-3 sm:p-4">
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-mono text-xs font-semibold">#{order.id.slice(0, 8).toUpperCase()}</p>
+              <p className="mt-1 text-sm font-medium">{t("orders.table")}: {tableLabels.get(order.dining_table_id ?? "") ?? "—"}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{dateTime(order.created_at, lang)}</p>
+            </div>
+            <p className="shrink-0 text-right text-sm font-semibold">{money(order.total_amount, staff.restaurant.currency)}</p>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge variant={statusVariant(order.status)}>{t(msg("orders.status." + order.status))}</Badge>
+            <Badge variant={statusVariant(order.payment_status)}>{t(msg("orders.payment." + order.payment_status))}</Badge>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {isWaiter && order.status === "awaiting_payment" ? (
+              <Button size="sm" className="w-full" onClick={() => { setSelectedId(order.id); setOpenPaymentWhenLoaded(true); }}>
+                <Wallet />{t("orders.confirmPayment")}
+              </Button>
+            ) : null}
+            <Button size="sm" variant="outline" className="w-full" onClick={() => setSelectedId(order.id)}>
+              <Eye />{t("orders.view")}
+            </Button>
+          </div>
+        </article>
+      ))}
+    </div>
+
+    <div className="hidden overflow-hidden rounded-lg border border-border bg-card lg:block">
+      <Table className="min-w-[860px]"><TableHeader><TableRow><TableHead>{t("orders.order")}</TableHead><TableHead>{t("orders.table")}</TableHead><TableHead>{t("orders.date")}</TableHead><TableHead>{t("orders.statusLabel")}</TableHead><TableHead>{t("orders.paymentStatus")}</TableHead><TableHead className="text-right">{t("orders.total")}</TableHead><TableHead className="text-right">{t("orders.actions")}</TableHead></TableRow></TableHeader><TableBody>
         {ordersQuery.isPending ? <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">{t("common.loading")}</TableCell></TableRow>
         : ordersQuery.isError ? <TableRow><TableCell colSpan={7} className="py-10 text-center text-destructive">{t("common.error")}</TableCell></TableRow>
         : filtered.length === 0 ? <TableRow><TableCell colSpan={7} className="py-12 text-center"><p className="font-medium">{t("orders.empty")}</p><p className="mt-1 text-sm text-muted-foreground">{t("orders.emptyHint")}</p></TableCell></TableRow>
@@ -464,12 +502,12 @@ function OrdersPage() {
       </DialogContent>
     </Dialog>
 
-    <Dialog open={Boolean(selectedId)} onOpenChange={(open) => { if (!open) { setSelectedId(null); setOpenPaymentWhenLoaded(false); } }}><DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+    <Dialog open={Boolean(selectedId)} onOpenChange={(open) => { if (!open) { setSelectedId(null); setOpenPaymentWhenLoaded(false); } }}><DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto sm:max-h-[calc(100dvh-2rem)] sm:max-w-4xl">
       {detailQuery.isPending ? <p className="p-8 text-center text-muted-foreground">{t("common.loading")}</p> : detailQuery.isError || !details ? <p className="p-8 text-center text-destructive">{t("common.error")}</p> : <>
         <DialogHeader><DialogTitle>{t("orders.order")} #{details.order.id.slice(0, 8).toUpperCase()}</DialogTitle><DialogDescription>{tableLabels.get(details.order.dining_table_id ?? "") ?? "—"} · {dateTime(details.order.created_at, lang)}</DialogDescription></DialogHeader>
         <div className="flex flex-wrap gap-2"><Badge variant={statusVariant(details.order.status)}>{t(msg("orders.status." + details.order.status))}</Badge><Badge variant={statusVariant(details.order.payment_status)}>{t(msg("orders.payment." + details.order.payment_status))}</Badge></div>
         <section className="space-y-3"><div className="flex items-center justify-between"><h3 className="font-display font-semibold">{t("orders.items")}</h3><p className="font-display text-lg font-semibold">{money(details.order.total_amount, staff.restaurant.currency)}</p></div><div className="divide-y divide-border rounded-lg border border-border">{details.items.length === 0 ? <p className="p-4 text-sm text-muted-foreground">{t("orders.noItems")}</p> : details.items.map((item) => <OrderItemLine key={item.id} item={item} currency={staff.restaurant.currency} t={t} canEdit={isWaiter && !closed} onQuantity={(quantity) => updateQuantity.mutate({ id: item.id, quantity })} onRemove={() => removeItem.mutate(item)} onServe={() => serveItem.mutate(item.id)} busy={updateQuantity.isPending || removeItem.isPending || serveItem.isPending} />)}</div></section>
-        {isWaiter && !closed ? <section className="space-y-3 rounded-lg border border-border p-4"><h3 className="font-semibold">{t("orders.addItemToOrder")}</h3><div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_90px_auto]"><select value={addMenuId} onChange={(e) => setAddMenuId(e.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-sm"><option value="">{t("orders.selectMenuItem")}</option>{menu.map((x) => <option key={x.id} value={x.id}>{x.name} · {money(x.price, staff.restaurant.currency)}</option>)}</select><Input type="number" min="1" step="1" value={addQty} onChange={(e) => setAddQty(e.target.value)} aria-label={t("orders.quantity")} /><Button onClick={() => addItem.mutate()} disabled={!addMenuId || addItem.isPending}><Plus />{t("orders.addItem")}</Button></div><Input placeholder={t("orders.itemNotes")} value={addNotes} onChange={(e) => setAddNotes(e.target.value)} /><p className="text-xs text-muted-foreground">{t("orders.addItemPaymentHint")}</p></section> : null}
+        {isWaiter && !closed ? <section className="space-y-3 rounded-lg border border-border p-4"><h3 className="font-semibold">{t("orders.addItemToOrder")}</h3><div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_90px_auto]"><select value={addMenuId} onChange={(e) => setAddMenuId(e.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-sm"><option value="">{t("orders.selectMenuItem")}</option>{menu.map((x) => <option key={x.id} value={x.id}>{x.name} · {money(x.price, staff.restaurant.currency)}</option>)}</select><Input type="number" min="1" step="1" value={addQty} onChange={(e) => setAddQty(e.target.value)} aria-label={t("orders.quantity")} /><Button onClick={() => addItem.mutate()} disabled={!addMenuId || addItem.isPending}><Plus />{t("orders.addItem")}</Button></div><Input placeholder={t("orders.itemNotes")} value={addNotes} onChange={(e) => setAddNotes(e.target.value)} /><p className="text-xs text-muted-foreground">{t("orders.addItemPaymentHint")}</p></section> : null}
         {isWaiter && details.order.status === "draft" && details.items.length > 0 ? <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"><div><p className="font-medium">{t("orders.draftOrder")}</p><p className="text-sm text-muted-foreground">{t("orders.draftPaymentHint")}</p></div><Button onClick={() => submitDraft.mutate()} disabled={submitDraft.isPending}>{t("orders.sendForPayment")}</Button></section> : null}
         {isWaiter && details.order.status === "awaiting_payment" && initialDue > 0 ? <PaymentDue title={t("orders.initialPaymentDue")} due={initialDue} currency={staff.restaurant.currency} label={t("orders.confirmPayment")} onClick={() => openPayment(null, initialDue)} /> : null}
         {isWaiter && additionalGroups.length > 0 ? <section className="space-y-3"><h3 className="font-semibold">{t("orders.additionalPaymentsDue")}</h3>{additionalGroups.map((x) => <PaymentDue key={x.id} title={x.name} due={x.due} currency={staff.restaurant.currency} label={t("orders.confirmPayment")} onClick={() => openPayment(x.id, x.due)} />)}</section> : null}
