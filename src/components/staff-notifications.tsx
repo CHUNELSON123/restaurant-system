@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useStaff } from "@/hooks/use-staff";
 import { supabase } from "@/integrations/supabase/client";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 
 const db = supabase as unknown as SupabaseClient;
 
@@ -29,16 +29,16 @@ interface StaffNotification {
   read_at: string | null;
 }
 
-function notificationTitle(eventType: NotificationEvent, t: (key: never) => string) {
+function notificationTitle(eventType: NotificationEvent, t: (key: MessageKey) => string) {
   return eventType === "order_sent_to_kitchen"
-    ? t("notifications.orderSentTitle" as never)
-    : t("notifications.mealReadyTitle" as never);
+    ? t("notifications.orderSentTitle")
+    : t("notifications.mealReadyTitle");
 }
 
-function notificationDescription(notification: StaffNotification, t: (key: never) => string) {
+function notificationDescription(notification: StaffNotification, t: (key: MessageKey) => string) {
   const location = notification.table_label
-    ? t("notifications.table" as never) + " " + notification.table_label
-    : t("notifications.order" as never) + " #" + notification.order_id.slice(0, 8).toUpperCase();
+    ? t("notifications.table") + " " + notification.table_label
+    : t("notifications.order") + " #" + notification.order_id.slice(0, 8).toUpperCase();
 
   return notification.item_name + " × " + notification.quantity + " · " + location;
 }
@@ -124,8 +124,8 @@ export function StaffNotifications() {
 
           void queryClient.invalidateQueries({ queryKey });
 
-          const title = notificationTitle(notification.event_type, t as (key: never) => string);
-          const description = notificationDescription(notification, t as (key: never) => string);
+          const title = notificationTitle(notification.event_type, t);
+          const description = notificationDescription(notification, t);
           const target = notification.event_type === "order_sent_to_kitchen" ? "/kitchen" : "/orders";
 
           toast.info(title, { description, duration: 8000 });
@@ -258,10 +258,10 @@ export function StaffNotifications() {
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium">
-                      {notificationTitle(notification.event_type, t as (key: never) => string)}
+                      {notificationTitle(notification.event_type, t)}
                     </span>
                     <span className="mt-0.5 block text-sm text-muted-foreground">
-                      {notificationDescription(notification, t as (key: never) => string)}
+                      {notificationDescription(notification, t)}
                     </span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {formatNotificationTime(notification.created_at, lang)}
