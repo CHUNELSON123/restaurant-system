@@ -175,7 +175,7 @@ function TablesPage() {
         action={<Button onClick={openCreateDialog}><Plus />{t("tables.add")}</Button>}
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground">{t("tables.total")}</CardTitle></CardHeader>
           <CardContent><p className="font-display text-2xl font-semibold">{tables.length}</p></CardContent>
@@ -205,7 +205,7 @@ function TablesPage() {
           <Button className="mt-5" onClick={openCreateDialog}><Plus />{t("tables.addFirst")}</Button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {tables.map((table) => (
             <Card key={table.id} className={!table.is_active ? "opacity-70" : undefined}>
               <CardHeader className="flex-row items-start justify-between space-y-0">
@@ -223,8 +223,8 @@ function TablesPage() {
                 </div>
                 <Badge variant={table.is_active ? "default" : "secondary"}>{table.is_active ? t("tables.active") : t("tables.inactive")}</Badge>
               </CardHeader>
-              <CardContent className="flex items-center justify-between gap-3 border-t border-border pt-4">
-                <div className="flex items-center gap-2">
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                <div className="flex min-w-0 items-center gap-2">
                   <Switch
                     checked={table.is_active}
                     disabled={setActive.isPending}

@@ -158,7 +158,7 @@ function KitchenPage() {
         action={<Button variant="outline" size="lg" onClick={() => void queueQuery.refetch()} disabled={queueQuery.isFetching}><RefreshCw />{t("kitchen.refresh")}</Button>}
       />
 
-      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label={t("kitchen.queueTabs")}>
+      <div className="mb-5 grid grid-cols-3 gap-2" role="tablist" aria-label={t("kitchen.queueTabs")}>
         {([
           ["incoming", t("kitchen.incomingTab"), submittedCount],
           ["preparing", t("kitchen.preparingTab"), preparingCount],
@@ -170,7 +170,7 @@ function KitchenPage() {
             role="tab"
             aria-selected={activeTab === tab}
             onClick={() => setActiveTab(tab)}
-            className={"inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors " +
+            className={"inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg border px-2 py-2 text-center text-xs font-medium transition-colors sm:gap-2 sm:px-3 sm:text-sm " +
               (activeTab === tab ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-muted")}
           >
             {label}
@@ -201,8 +201,8 @@ function KitchenPage() {
             const order = orderById.get(item.order_id);
             const orderTime = order?.submitted_at ?? order?.created_at ?? item.created_at;
             return (
-              <article key={item.id} className="flex min-w-0 gap-3 rounded-xl border border-border bg-card p-3 sm:gap-4 sm:p-4">
-                <div className="relative size-24 shrink-0 overflow-hidden rounded-lg bg-muted sm:size-28">
+              <article key={item.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:gap-4 sm:p-4">
+                <div className="relative h-40 w-full shrink-0 overflow-hidden rounded-lg bg-muted sm:size-28">
                   <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
                     <ChefHat className="size-7" />
                   </div>
@@ -233,25 +233,25 @@ function KitchenPage() {
                   </div>
                   {item.notes ? <p className="mt-2 text-sm text-muted-foreground">{t("kitchen.waiterNote")}: {item.notes}</p> : null}
                   {item.kitchen_note ? <p className="mt-2 rounded-md bg-destructive/5 px-2 py-1.5 text-sm text-destructive">{t("kitchen.kitchenNote")}: {item.kitchen_note}</p> : null}
-                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+                  <div className="mt-auto grid grid-cols-1 gap-2 pt-3 sm:flex sm:flex-wrap sm:items-center">
                     {item.kitchen_status === "submitted" ? (
-                      <Button size="sm" className="min-h-9" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "preparing" })}>{t("kitchen.startPreparing")}</Button>
+                      <Button size="sm" className="min-h-10 w-full sm:w-auto" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "preparing" })}>{t("kitchen.startPreparing")}</Button>
                     ) : null}
                     {item.kitchen_status === "preparing" ? (
-                      <Button size="sm" className="min-h-9" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "ready" })}>{t("kitchen.markReady")}</Button>
+                      <Button size="sm" className="min-h-10 w-full sm:w-auto" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "ready" })}>{t("kitchen.markReady")}</Button>
                     ) : null}
                     {item.kitchen_status === "issue_reported" ? (
                       <>
-                        <Button size="sm" variant="outline" className="min-h-9" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "preparing" })}>{t("kitchen.resumePreparing")}</Button>
-                        <Button size="sm" className="min-h-9" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "ready" })}>{t("kitchen.markReady")}</Button>
+                        <Button size="sm" variant="outline" className="min-h-10 w-full sm:w-auto" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "preparing" })}>{t("kitchen.resumePreparing")}</Button>
+                        <Button size="sm" className="min-h-10 w-full sm:w-auto" disabled={updateStatus.isPending} onClick={() => updateStatus.mutate({ id: item.id, status: "ready" })}>{t("kitchen.markReady")}</Button>
                       </>
                     ) : null}
                     {activeTab !== "ready" ? (
-                      <Button size="sm" variant="ghost" className="min-h-9" disabled={updateStatus.isPending} onClick={() => { setIssueItem(item); setIssueNote(""); }}>
+                      <Button size="sm" variant="ghost" className="min-h-10 w-full sm:w-auto" disabled={updateStatus.isPending} onClick={() => { setIssueItem(item); setIssueNote(""); }}>
                         <AlertTriangle />{t("kitchen.reportIssue")}
                       </Button>
                     ) : (
-                      <p className="text-xs text-muted-foreground">{t("kitchen.waitingForWaiter")}</p>
+                      <p className="text-center text-xs text-muted-foreground sm:text-left">{t("kitchen.waitingForWaiter")}</p>
                     )}
                   </div>
                 </div>

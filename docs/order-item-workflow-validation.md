@@ -75,3 +75,17 @@ Run database and end-to-end checks against a disposable Supabase project first. 
 ## Generated types and deployment
 
 After the migration is applied to the connected Supabase project, regenerate `src/integrations/supabase/types.ts` with the Supabase CLI. Do not hand-edit generated types. Then run TypeScript, lint, tests, production build, and the scenarios above.
+
+## Responsive layout acceptance checks
+
+Run the UI checks at 320px, 375px, 768px, 1024px and 1440px widths, in both English and French where practical.
+
+- No page should create horizontal overflow outside an intentionally scrollable data table.
+- The workspace content should stack vertically; page sections must not sit beside one another unintentionally.
+- Page titles, descriptions and primary actions should wrap or stack without clipping.
+- Dialogs should remain inside the viewport, scroll internally when content is tall, and keep footer actions reachable.
+- Orders, payments/refunds and staff should use readable stacked cards on phones and tablets, then use tables on large screens.
+- Menu and table cards should use one column on narrow phones, two columns on medium widths and expand only when there is enough space.
+- Kitchen meal cards should keep the food image, item name, quantity, table, time, notes and action buttons readable. Buttons must remain comfortably tappable.
+- Customer meal selection should allow browsing, quantities, basket review and completion without horizontal scrolling.
+- Verify all three employee roles separately; layout changes must not expose navigation or actions from another role.

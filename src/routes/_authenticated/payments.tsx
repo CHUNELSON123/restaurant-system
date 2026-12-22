@@ -224,7 +224,7 @@ function PaymentsPage() {
         </div>
       ) : null}
 
-      <div className={"mb-6 grid gap-4 " + (isOwner ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+      <div className={"mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 " + (isOwner ? "xl:grid-cols-3" : "")}>
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -253,7 +253,7 @@ function PaymentsPage() {
         ) : null}
       </div>
 
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <div className="relative w-full max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -264,7 +264,7 @@ function PaymentsPage() {
             className="pl-9"
           />
         </div>
-        <Badge variant="secondary">{t("payments.latestLimit")}</Badge>
+        <Badge variant="secondary" className="w-fit">{t("payments.latestLimit")}</Badge>
       </div>
 
       <section className="mb-8">
@@ -272,8 +272,41 @@ function PaymentsPage() {
           <Wallet className="size-4 text-muted-foreground" />
           <h2 className="font-display text-lg font-semibold">{t("payments.paymentHistory")}</h2>
         </div>
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
-          <Table>
+        <div className="grid gap-3 xl:hidden">
+          {paymentsQuery.isPending ? (
+            <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">{t("common.loading")}</div>
+          ) : paymentsQuery.isError ? (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">{t("common.error")}</div>
+          ) : filteredPayments.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">{t("payments.noPayments")}</div>
+          ) : filteredPayments.map((payment) => {
+            const refunded = refundsByPayment.get(payment.id) ?? 0;
+            const remaining = payment.amount - refunded;
+            return (
+              <article key={payment.id} className="min-w-0 rounded-xl border border-border bg-card p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs font-semibold">#{payment.order_id.slice(0, 8).toUpperCase()}</p>
+                    <p className="mt-1 text-sm font-medium">{paymentMethodLabel(payment.method, t)}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{formatDate(payment.created_at, lang)}</p>
+                  </div>
+                  <p className="shrink-0 text-right text-sm font-semibold">{formatMoney(payment.amount, staff.restaurant.currency)}</p>
+                </div>
+                <div className="mt-3 grid gap-1 text-xs text-muted-foreground">
+                  <p className="break-all">{t("payments.reference")}: {payment.external_reference || "—"}</p>
+                  <p>{t("payments.recordedBy")}: {profileNames.get(payment.recorded_by) ?? "—"}</p>
+                </div>
+                {isOwner ? (
+                  <Button size="sm" variant="outline" className="mt-3 w-full" disabled={remaining <= 0 || paymentsQuery.isPending || refundsQuery.isPending} onClick={() => openRefundDialog(payment)}>
+                    <RotateCcw />{t("payments.recordRefund")}
+                  </Button>
+                ) : null}
+              </article>
+            );
+          })}
+        </div>
+        <div className="hidden overflow-hidden rounded-lg border border-border bg-card xl:block">
+          <Table className="min-w-[760px]">
             <TableHeader>
               <TableRow>
                 <TableHead>{t("payments.date")}</TableHead>
@@ -338,8 +371,29 @@ function PaymentsPage() {
             <RotateCcw className="size-4 text-muted-foreground" />
             <h2 className="font-display text-lg font-semibold">{t("payments.refundHistory")}</h2>
           </div>
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
-            <Table>
+          <div className="grid gap-3 xl:hidden">
+            {refundsQuery.isPending ? (
+              <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">{t("common.loading")}</div>
+            ) : refundsQuery.isError ? (
+              <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">{t("common.error")}</div>
+            ) : refunds.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">{t("payments.noRefunds")}</div>
+            ) : refunds.map((refund) => (
+              <article key={refund.id} className="min-w-0 rounded-xl border border-border bg-card p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs font-semibold">#{refund.order_id.slice(0, 8).toUpperCase()}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{formatDate(refund.created_at, lang)}</p>
+                  </div>
+                  <p className="shrink-0 text-sm font-semibold">{formatMoney(refund.amount, staff.restaurant.currency)}</p>
+                </div>
+                <p className="mt-3 break-words text-sm">{refund.reason}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{t("payments.refundedBy")}: {profileNames.get(refund.refunded_by) ?? "—"}</p>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-hidden rounded-lg border border-border bg-card xl:block">
+            <Table className="min-w-[680px]">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("payments.date")}</TableHead>

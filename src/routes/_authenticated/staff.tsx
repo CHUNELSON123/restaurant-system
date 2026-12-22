@@ -222,7 +222,32 @@ function StaffPage() {
   return (
     <>
       <PageHeader title={t("nav.staff")} description={t("desc.staff")} action={<AddStaffDialog />} />
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <div className="grid gap-3 lg:hidden">
+        {members.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">{t("staff.empty")}</div>
+        ) : members.map((member) => (
+          <article key={member.id} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">
+                {member.fullName}{member.id === me.userId ? <span className="ml-2 text-xs font-normal text-muted-foreground">({t("staff.you")})</span> : null}
+              </p>
+              <div className="mt-2">
+                {member.role ? <Badge variant={member.role === "owner" ? "default" : "secondary"}>{t(`role.${member.role}`)}</Badge> : "—"}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-xs text-muted-foreground">{member.isActive ? t("staff.active") : t("menu.inactive")}</span>
+              <Switch
+                aria-label={`${t("staff.active")}: ${member.fullName}`}
+                checked={member.isActive}
+                disabled={member.id === me.userId || setActive.isPending}
+                onCheckedChange={(checked) => setActive.mutate({ id: member.id, isActive: checked })}
+              />
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className="hidden overflow-hidden rounded-lg border border-border bg-card lg:block">
         <Table>
           <TableHeader>
             <TableRow>

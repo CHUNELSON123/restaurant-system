@@ -250,7 +250,7 @@ function DashboardPage() {
         </div>
       ) : null}
 
-      <div className={"mb-8 grid gap-4 " + (metrics.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2 xl:grid-cols-4")}>
+      <div className={"mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:gap-4 " + (metrics.length === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4")}>
         {metrics.map((metric) => {
           const Icon = metric.icon;
           return (
@@ -272,7 +272,7 @@ function DashboardPage() {
         })}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
         <section className="min-w-0">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="font-display text-lg font-semibold">{t("dashboard.recentOrders")}</h2>
@@ -301,8 +301,8 @@ function DashboardPage() {
             ) : (
               <div className="divide-y divide-border">
                 {orders.slice(0, 6).map((order) => (
-                  <div key={order.id} className="flex items-center justify-between gap-4 p-4">
-                    <div className="min-w-0">
+                  <div key={order.id} className="flex min-w-0 items-center justify-between gap-3 p-3 sm:gap-4 sm:p-4">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">
                         {t("dashboard.order")} #{order.id.slice(0, 8).toUpperCase()}
                       </p>
