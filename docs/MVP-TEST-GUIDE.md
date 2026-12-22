@@ -15,7 +15,7 @@ Use a disposable Supabase project or local database for the first full test. Do 
 5. In **Menu**, create at least three meals with whole-number XAF prices, descriptions and image URLs. Also create one inactive meal and one active-but-unavailable meal.
 6. In **Staff**, create one Waiter and one Kitchen Staff account. Use separate browser profiles or private windows so each employee stays signed in independently.
 
-Before testing a live project, back it up and apply migrations through the reviewed release process. Do not paste service-role keys into browser code, chat, screenshots or issue reports.
+Before testing a live project, back it up and apply migrations through the reviewed release process. Do not paste service-role keys into browser code, chat, screenshots or issue reports. The refund migration sets pre-existing refund rows to Pending because the old schema could not tell whether the money had actually been returned. The Owner must review those legacy rows and only mark a row Completed when the external return is known to have happened.
 
 ## 2. Owner tests
 
