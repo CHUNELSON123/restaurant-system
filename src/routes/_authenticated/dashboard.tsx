@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -47,6 +48,8 @@ type Metric = {
   description: string;
   icon: typeof ClipboardList;
 };
+
+const db = supabase as unknown as SupabaseClient;
 
 function formatMoney(amount: number, currency: string) {
   return new Intl.NumberFormat("fr-FR", {
@@ -104,11 +107,12 @@ function DashboardPage() {
     queryKey: ["dashboard-refunds-today", staff.restaurant.id, dayStart],
     enabled: staff.role === "owner",
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("refunds")
         .select("amount")
         .eq("restaurant_id", staff.restaurant.id)
-        .gte("created_at", dayStart);
+        .eq("status", "completed")
+        .gte("processed_at", dayStart);
       if (error) throw error;
       return data;
     },
