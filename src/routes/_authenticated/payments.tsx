@@ -272,9 +272,11 @@ function PaymentsPage() {
           <Wallet className="size-4 text-muted-foreground" />
           <h2 className="font-display text-lg font-semibold">{t("payments.paymentHistory")}</h2>
         </div>
-        <div className="grid gap-3 md:hidden">
+        <div className="grid gap-3 lg:hidden">
           {paymentsQuery.isPending ? (
             <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">{t("common.loading")}</div>
+          ) : paymentsQuery.isError ? (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">{t("common.error")}</div>
           ) : filteredPayments.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">{t("payments.noPayments")}</div>
           ) : filteredPayments.map((payment) => {
@@ -303,7 +305,7 @@ function PaymentsPage() {
             );
           })}
         </div>
-        <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
+        <div className="hidden overflow-hidden rounded-lg border border-border bg-card lg:block">
           <Table className="min-w-[760px]">
             <TableHeader>
               <TableRow>
@@ -369,9 +371,11 @@ function PaymentsPage() {
             <RotateCcw className="size-4 text-muted-foreground" />
             <h2 className="font-display text-lg font-semibold">{t("payments.refundHistory")}</h2>
           </div>
-          <div className="grid gap-3 md:hidden">
+          <div className="grid gap-3 lg:hidden">
             {refundsQuery.isPending ? (
               <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">{t("common.loading")}</div>
+            ) : refundsQuery.isError ? (
+              <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">{t("common.error")}</div>
             ) : refunds.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">{t("payments.noRefunds")}</div>
             ) : refunds.map((refund) => (
@@ -388,7 +392,7 @@ function PaymentsPage() {
               </article>
             ))}
           </div>
-          <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
+          <div className="hidden overflow-hidden rounded-lg border border-border bg-card lg:block">
             <Table className="min-w-[680px]">
               <TableHeader>
                 <TableRow>
