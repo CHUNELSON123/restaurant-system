@@ -50,6 +50,8 @@ jobs:
           src/routes/_authenticated/kitchen.tsx
           src/components/app-shell.tsx
           src/components/staff-notifications.tsx
+          src/routes/__root.tsx
+          src/lib/notification-sound.ts
           src/lib/i18n.tsx
           src/lib/navigation.ts
           src/test/navigation.test.ts
