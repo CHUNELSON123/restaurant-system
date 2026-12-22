@@ -1,40 +1,51 @@
-# Roadmap
+# MVP status and release checklist
 
 ## Implemented in the repository
 
-- [x] Supabase schema, staff roles and restaurant-scoped row-level security
-- [x] Employee sign-in, protected routes and role-specific navigation
-- [x] Owner-only staff management, tables and menu administration
-- [x] Waiter order workflow, payment confirmation, item changes and serving
-- [x] Waiter read-only Available Menu, showing only active and available meals
-- [x] Customer-assisted meal selection mode inside the signed-in Waiter's device session
-- [x] Kitchen Staff-only workspace with Incoming, Preparing and Ready queues
-- [x] Per-item preparation status and issue reporting
-- [x] Owner order monitoring and paid/partially-paid order cancellation
-- [x] Owner payment/refund ledger and date-filtered sales reports
-- [x] English/French translations for the updated workflows
-- [x] Role-specific UI and database write restrictions added in migration 20261221140000
-- [x] Supabase migration history applied successfully in a disposable local Supabase CI database
-- [x] TypeScript, lint, navigation tests and production build pass on the role-workflow branch
+- [x] Supabase schema, employee roles and restaurant-scoped Row Level Security.
+- [x] Employee sign-in, role-specific navigation and server-side staff creation.
+- [x] Owner-only menu, table and staff management.
+- [x] Separate meal Active/Inactive and Available/Unavailable controls.
+- [x] Waiter Available Menu with customer-assisted meal selection, quantities, basket total, table choice and order review.
+- [x] Atomic Waiter-only order creation in the database. Order, item snapshots and Awaiting Payment transition succeed or roll back together.
+- [x] Active-table and active/available-menu validation enforced by database logic.
+- [x] Payment confirmation by the Waiter for Cash, MTN Mobile Money or Orange Money; method/provider consistency enforced.
+- [x] Kitchen submission only after eligible items are fully paid.
+- [x] Kitchen queues, per-item status transitions and issue reporting through a dedicated RPC.
+- [x] Waiter serving of individual Ready items; parent order status derived from item statuses.
+- [x] Paid-order additions with separate payment and kitchen release after the additional amount is confirmed.
+- [x] Paid-item reductions/removals recorded in order-change history.
+- [x] Owner cancellation of paid/partially paid open orders with a required reason.
+- [x] Refund Pending/Completed/Rejected lifecycle; only Completed refunds reduce net recorded receipts.
+- [x] Owner payment/refund ledger and date-filtered Reports page.
+- [x] Order/payment audit attribution displayed in order details.
+- [x] English and French labels for the workflows and reports.
+- [x] Responsive role-based screens and mobile card layouts.
+- [x] MVP test guide and repository setup/deployment documentation.
 
-## Remaining before the demo is ready
+## Release gates still required
 
-- [ ] Review and merge the role-workflow/customer-menu pull request.
-- [ ] Back up the connected demo Supabase project, then apply the new role/menu migration.
-- [ ] Regenerate `src/integrations/supabase/types.ts` from the connected demo Supabase schema; do not hand-edit generated types.
-- [ ] Create/verify the first restaurant and Owner account in Supabase.
-- [ ] Disable public sign-ups in Supabase Auth settings.
-- [ ] Create separate Owner, Waiter and Kitchen Staff accounts.
-- [ ] Test Owner read-only order monitoring, paid-order cancellation and refund handling.
-- [ ] Test Waiter order entry, customer handover mode, payment confirmation, paid-order changes and serving.
-- [ ] Test Kitchen Staff incoming/preparing/ready queues and issue reporting.
-- [ ] Verify RLS boundaries and end-to-end behavior with all three roles.
-- [ ] Complete browser/mobile usability review and demo data setup.
+These are not safe to claim complete from code review alone:
 
-## Customer handover boundary
-
-Customer selection is a guest mode inside the Waiter's authenticated session. The customer chooses meals on the Waiter's device, then hands it back. The Waiter selects the table, reviews the basket and finalizes the order. There is no customer account, public customer ordering route or customer payment confirmation.
+- [ ] Review and merge this MVP completion PR.
+- [ ] Back up the connected Supabase project and apply the new migrations.
+- [ ] Regenerate Supabase types from the connected schema using the Supabase CLI.
+- [ ] Confirm the server deployment has `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and a server-only `SUPABASE_SERVICE_ROLE_KEY`.
+- [ ] Confirm the first restaurant and Owner account are provisioned and public sign-ups are disabled.
+- [ ] Create separate Owner, Waiter and Kitchen Staff test accounts.
+- [ ] Run every scenario in `docs/MVP-TEST-GUIDE.md` against the migrated project.
+- [ ] Specifically verify Kitchen Submitted → Preparing → Ready and issue recovery with a real Kitchen Staff session.
+- [ ] Test second-restaurant isolation and direct-route/RLS restrictions.
+- [ ] Complete a real phone/tablet/desktop review before the restaurant pilot.
 
 ## Payment boundary
 
-The application records payments confirmed by staff after receiving Cash, MTN Mobile Money or Orange Money outside the app. It does not initiate or independently verify those transactions. Refunds are recorded separately only after money is returned externally.
+The application records staff-confirmed payments received outside the app. It does not initiate or independently verify Cash, MTN Mobile Money or Orange Money transactions. Refunds are separate records: Pending means not yet confirmed as returned; Completed means the Owner has confirmed the external return; Rejected does not reduce net recorded receipts.
+
+## Customer-selection boundary
+
+The customer chooses meals with the Waiter using the Waiter's authenticated device session. The Waiter selects the table, reviews the basket and creates the order. No customer account, public customer ordering route, QR ordering or customer payment control is provided.
+
+## Explicitly outside this MVP
+
+Payment gateway integration, independent mobile-money verification, customer accounts, public/QR ordering, automatic inventory/stock forecasting, supplier management, payroll, advanced accounting and multi-branch management.
