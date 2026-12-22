@@ -76,7 +76,7 @@ supabase link --project-ref <project-ref>
 supabase db push
 ```
 
-Do not apply migrations to the restaurant's live database until the PR has been reviewed and merged, a backup exists, and the target Supabase project has been confirmed. After applying schema changes, regenerate the Supabase TypeScript types using the Supabase CLI and run the application checks. Do not hand-edit generated types.
+Do not apply migrations to the restaurant's live database until the PR has been reviewed and merged, a backup exists, and the target Supabase project has been confirmed. After applying schema changes, regenerate the Supabase TypeScript types using the Supabase CLI and run the application checks. Do not hand-edit generated types. Existing refund rows are assigned Pending by the new refund lifecycle migration because the previous schema did not distinguish recorded refunds from money actually returned. The Owner should review legacy refund rows and mark them Completed only when the external return can be confirmed; otherwise leave them Pending or mark them Rejected.
 
 ## Quality checks
 
