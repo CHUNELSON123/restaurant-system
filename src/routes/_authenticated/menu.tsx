@@ -118,10 +118,11 @@ function MenuPage() {
     });
   }, [items, search, categoryFilter]);
 
-  const selectedLines = useMemo(
-    () => items
-      .filter((item) => (selectedQuantities[item.id] ?? 0) > 0)
-      .map((item) => ({ item, quantity: selectedQuantities[item.id] })),
+  const selectedLines = useMemo<Array<{ item: MenuItem; quantity: number }>>(
+    () => items.flatMap((item) => {
+      const quantity = selectedQuantities[item.id] ?? 0;
+      return quantity > 0 ? [{ item, quantity }] : [];
+    }),
     [items, selectedQuantities],
   );
   const selectedItemCount = selectedLines.reduce((sum, line) => sum + line.quantity, 0);
