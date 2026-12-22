@@ -15,6 +15,7 @@ import {
 import { useEffect } from "react";
 
 import { LanguageToggle } from "@/components/language-toggle";
+import { StaffNotifications } from "@/components/staff-notifications";
 import { Button } from "@/components/ui/button";
 import {
   Sidebar,
@@ -136,7 +137,10 @@ export function AppShell() {
         <header className="sticky top-0 z-10 grid h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur">
           <SidebarTrigger />
           <p className="truncate text-sm font-medium text-foreground">{staff.restaurant.name}</p>
-          <LanguageToggle onChange={(lang) => void saveLanguage(lang)} />
+          <div className="flex items-center gap-1">
+            <StaffNotifications />
+            <LanguageToggle onChange={(lang) => void saveLanguage(lang)} />
+          </div>
         </header>
         <main className="mx-auto flex min-w-0 w-full max-w-7xl flex-1 flex-col px-3 py-4 sm:px-5 sm:py-6 lg:px-7 lg:py-7 [&>*]:w-full [&>*]:min-w-0">
           <Outlet />
