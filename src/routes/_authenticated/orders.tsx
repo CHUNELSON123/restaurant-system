@@ -343,7 +343,7 @@ function OrdersPage() {
         {(["draft", "awaiting_payment", "submitted", "preparing", "ready", "served", "cancelled"] as Status[]).map((s) => <option key={s} value={s}>{t(msg("orders.status." + s))}</option>)}
       </select>
     </div>
-    <div className="grid gap-3 lg:hidden">
+    <div className="grid gap-3 xl:hidden">
       {ordersQuery.isPending ? (
         <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">{t("common.loading")}</div>
       ) : ordersQuery.isError ? (
@@ -381,7 +381,7 @@ function OrdersPage() {
       ))}
     </div>
 
-    <div className="hidden overflow-hidden rounded-lg border border-border bg-card lg:block">
+    <div className="hidden overflow-hidden rounded-lg border border-border bg-card xl:block">
       <Table className="min-w-[860px]"><TableHeader><TableRow><TableHead>{t("orders.order")}</TableHead><TableHead>{t("orders.table")}</TableHead><TableHead>{t("orders.date")}</TableHead><TableHead>{t("orders.statusLabel")}</TableHead><TableHead>{t("orders.paymentStatus")}</TableHead><TableHead className="text-right">{t("orders.total")}</TableHead><TableHead className="text-right">{t("orders.actions")}</TableHead></TableRow></TableHeader><TableBody>
         {ordersQuery.isPending ? <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">{t("common.loading")}</TableCell></TableRow>
         : ordersQuery.isError ? <TableRow><TableCell colSpan={7} className="py-10 text-center text-destructive">{t("common.error")}</TableCell></TableRow>
@@ -544,6 +544,6 @@ function OrderItemLine({ item, currency, t, canEdit, onQuantity, onRemove, onSer
   useEffect(() => setQty(String(item.quantity)), [item.quantity]);
   const active = !["served", "cancelled"].includes(item.kitchen_status);
   return <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="font-medium">{item.item_name}</p><Badge variant={item.is_paid ? "default" : "secondary"}>{item.is_paid ? t("orders.paid") : t("orders.unpaid")}</Badge><Badge variant={statusVariant(item.kitchen_status)}>{t(msg("orders.itemStatus." + item.kitchen_status))}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{money(item.unit_price, currency)} × {item.quantity} = {money(item.line_total, currency)}</p>{item.notes ? <p className="mt-1 text-xs text-muted-foreground">{item.notes}</p> : null}{item.kitchen_note ? <p className="mt-1 text-xs text-destructive">{t("orders.kitchenNote")}: {item.kitchen_note}</p> : null}</div>
-    <div className="flex shrink-0 flex-wrap items-center gap-2">{canEdit && item.is_paid && active ? <div className="flex items-center gap-1"><Input aria-label={t("orders.quantity")} className="h-8 w-16" type="number" min="1" max={item.quantity} step="1" value={qty} onChange={(e) => setQty(e.target.value)} /><Button size="sm" variant="outline" disabled={busy || !Number.isSafeInteger(Number(qty)) || Number(qty) < 1 || Number(qty) > item.quantity || Number(qty) === item.quantity} onClick={() => onQuantity(Number(qty))}>{t("orders.update")}</Button></div> : null}{canEdit && item.is_paid && item.kitchen_status === "ready" ? <Button size="sm" disabled={busy} onClick={onServe}>{t("orders.serve")}</Button> : null}{canEdit && active ? <Button size="icon" variant="ghost" disabled={busy} onClick={onRemove} aria-label={t("orders.removeItem")}><Trash2 /></Button> : null}</div>
+    <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">{canEdit && item.is_paid && active ? <div className="flex items-center gap-1"><Input aria-label={t("orders.quantity")} className="h-8 w-16" type="number" min="1" max={item.quantity} step="1" value={qty} onChange={(e) => setQty(e.target.value)} /><Button size="sm" variant="outline" disabled={busy || !Number.isSafeInteger(Number(qty)) || Number(qty) < 1 || Number(qty) > item.quantity || Number(qty) === item.quantity} onClick={() => onQuantity(Number(qty))}>{t("orders.update")}</Button></div> : null}{canEdit && item.is_paid && item.kitchen_status === "ready" ? <Button size="sm" disabled={busy} onClick={onServe}>{t("orders.serve")}</Button> : null}{canEdit && active ? <Button size="icon" variant="ghost" disabled={busy} onClick={onRemove} aria-label={t("orders.removeItem")}><Trash2 /></Button> : null}</div>
   </div>;
 }
