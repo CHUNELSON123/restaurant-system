@@ -224,7 +224,7 @@ function PaymentsPage() {
         </div>
       ) : null}
 
-      <div className={"mb-6 grid gap-4 " + (isOwner ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+      <div className={"mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 " + (isOwner ? "xl:grid-cols-3" : "")}>
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -253,7 +253,7 @@ function PaymentsPage() {
         ) : null}
       </div>
 
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <div className="relative w-full max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -264,7 +264,7 @@ function PaymentsPage() {
             className="pl-9"
           />
         </div>
-        <Badge variant="secondary">{t("payments.latestLimit")}</Badge>
+        <Badge variant="secondary" className="w-fit">{t("payments.latestLimit")}</Badge>
       </div>
 
       <section className="mb-8">
