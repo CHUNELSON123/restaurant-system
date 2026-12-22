@@ -138,6 +138,14 @@ export function StaffNotifications() {
   });
 
   useEffect(() => {
+    return () => {
+      const context = audioContextRef.current;
+      audioContextRef.current = null;
+      if (context && context.state !== "closed") void context.close();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!canReceiveNotifications) return;
 
     const channel = supabase
