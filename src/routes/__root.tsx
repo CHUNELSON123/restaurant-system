@@ -15,6 +15,7 @@ import { Toaster } from "../components/ui/sonner";
 import { supabase } from "../integrations/supabase/client";
 import { LanguageProvider } from "../lib/i18n";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { unlockNotificationAudio } from "../lib/notification-sound";
 
 function NotFoundComponent() {
   return (
@@ -130,6 +131,37 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
+  // Unlock audio on the first tap/click/key press anywhere in the app.
+  // Browsers require a trusted user gesture, so do this globally rather than
+  // making each employee open the notification menu and press Enable Sound.
+  useEffect(() => {
+    let unlocked = false;
+
+    const handleFirstUserGesture = () => {
+      if (unlocked) return;
+      void unlockNotificationAudio().then((ready) => {
+        if (!ready || unlocked) return;
+        unlocked = true;
+        window.removeEventListener("pointerdown", handleFirstUserGesture, true);
+        window.removeEventListener("touchstart", handleFirstUserGesture, true);
+        window.removeEventListener("keydown", handleFirstUserGesture, true);
+        window.removeEventListener("click", handleFirstUserGesture, true);
+      });
+    };
+
+    window.addEventListener("pointerdown", handleFirstUserGesture, true);
+    window.addEventListener("touchstart", handleFirstUserGesture, true);
+    window.addEventListener("keydown", handleFirstUserGesture, true);
+    window.addEventListener("click", handleFirstUserGesture, true);
+
+    return () => {
+      window.removeEventListener("pointerdown", handleFirstUserGesture, true);
+      window.removeEventListener("touchstart", handleFirstUserGesture, true);
+      window.removeEventListener("keydown", handleFirstUserGesture, true);
+      window.removeEventListener("click", handleFirstUserGesture, true);
+    };
+  }, []);
 
   // The one place that reacts to sign-in and sign-out; pages never subscribe themselves.
   useEffect(() => {

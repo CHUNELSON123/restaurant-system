@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useStaff } from "@/hooks/use-staff";
 import { supabase } from "@/integrations/supabase/client";
+import { isNotificationAudioReady, playNotificationAlarm, unlockNotificationAudio } from "@/lib/notification-sound";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
 const db = supabase as unknown as SupabaseClient;
@@ -43,37 +44,42 @@ function notificationDescription(notification: StaffNotification, t: (key: Messa
   return notification.item_name + " × " + notification.quantity + " · " + location;
 }
 
-function playNotificationAlarm(context: AudioContext, volume: number) {
-  // Six short buzzer tones in two groups make the alert easy to hear in a busy kitchen.
-  const tones = [
-    { offset: 0, frequency: 880 },
-    { offset: 0.24, frequency: 660 },
-    { offset: 0.48, frequency: 880 },
-    { offset: 1.02, frequency: 880 },
-    { offset: 1.26, frequency: 660 },
-    { offset: 1.5, frequency: 880 },
-  ];
+const SOUND_ENABLED_KEY = "restaurant-staff-notification-sound-enabled";
+const SOUND_VOLUME_KEY = "restaurant-staff-notification-sound-volume";
 
-  const startAt = context.currentTime + 0.03;
-  for (const tone of tones) {
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    const start = startAt + tone.offset;
-    const peak = Math.max(0.01, Math.min(1, volume));
-    const duration = 0.19;
-
-    oscillator.type = "square";
-    oscillator.frequency.setValueAtTime(tone.frequency, start);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(peak, start + 0.015);
-    gain.gain.setValueAtTime(peak, start + duration * 0.55);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start(start);
-    oscillator.stop(start + duration + 0.02);
+function readSoundEnabledPreference() {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem(SOUND_ENABLED_KEY) !== "off";
+  } catch {
+    return true;
   }
+}
+
+function readSoundVolumePreference() {
+  if (typeof window === "undefined") return 1;
+  try {
+    const saved = Number(window.localStorage.getItem(SOUND_VOLUME_KEY));
+    return Number.isFinite(saved) && saved >= 0.35 && saved <= 1 ? saved : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function isMissingNotificationTable(error: unknown) {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as { code?: unknown; message?: unknown };
+  const code = typeof candidate.code === "string" ? candidate.code : "";
+  const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
+  return (
+    code === "PGRST205" ||
+    code === "42P01" ||
+    (message.includes("staff_notifications") && (
+      message.includes("does not exist") ||
+      message.includes("could not find the table") ||
+      message.includes("schema cache")
+    ))
+  );
 }
 
 function formatNotificationTime(value: string, language: "en" | "fr") {
@@ -89,9 +95,9 @@ export function StaffNotifications() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(false);
-  const [soundVolume, setSoundVolume] = useState(0.95);
-  const audioContextRef = useRef<AudioContext | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(readSoundEnabledPreference);
+  const [soundVolume, setSoundVolume] = useState(readSoundVolumePreference);
+  const [soundReady, setSoundReady] = useState(isNotificationAudioReady);
   const lastSoundAtRef = useRef(0);
   const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | "unsupported">(() => {
     if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
@@ -138,12 +144,19 @@ export function StaffNotifications() {
   });
 
   useEffect(() => {
-    return () => {
-      const context = audioContextRef.current;
-      audioContextRef.current = null;
-      if (context && context.state !== "closed") void context.close();
-    };
+    const handleAudioReady = () => setSoundReady(true);
+    window.addEventListener("restaurant-notification-audio-ready", handleAudioReady);
+    return () => window.removeEventListener("restaurant-notification-audio-ready", handleAudioReady);
   }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SOUND_ENABLED_KEY, soundEnabled ? "on" : "off");
+      window.localStorage.setItem(SOUND_VOLUME_KEY, String(soundVolume));
+    } catch {
+      // Storage may be unavailable in private browsing; sound still works for this session.
+    }
+  }, [soundEnabled, soundVolume]);
 
   useEffect(() => {
     if (!canReceiveNotifications) return;
@@ -179,14 +192,7 @@ export function StaffNotifications() {
           const now = Date.now();
           if (soundEnabled && now - lastSoundAtRef.current > 1200) {
             lastSoundAtRef.current = now;
-            const context = audioContextRef.current;
-            if (context && context.state !== "closed") {
-              void context.resume().then(() => {
-                playNotificationAlarm(context, soundVolume);
-              }).catch((error: unknown) => {
-                console.warn("Could not play the staff notification sound.", error);
-              });
-            }
+            if (playNotificationAlarm(soundVolume)) setSoundReady(true);
           }
 
           if (
@@ -222,6 +228,8 @@ export function StaffNotifications() {
   }, [
     canReceiveNotifications,
     desktopPermission,
+    soundEnabled,
+    soundVolume,
     navigate,
     queryClient,
     staff.restaurant.id,
@@ -233,46 +241,38 @@ export function StaffNotifications() {
 
   const notifications = notificationsQuery.data ?? [];
   const unreadCount = notifications.filter((notification) => !notification.read_at).length;
+  const notificationTableMissing = isMissingNotificationTable(notificationsQuery.error);
 
   async function enableSoundAlerts() {
-    if (typeof window === "undefined" || !("AudioContext" in window)) {
-      toast.error(t("notifications.soundUnsupported"));
+    const ready = await unlockNotificationAudio();
+    if (!ready) {
+      toast.error(t("notifications.soundError"));
       return;
     }
 
-    try {
-      const context = audioContextRef.current ?? new window.AudioContext();
-      audioContextRef.current = context;
-      await context.resume();
-      playNotificationAlarm(context, soundVolume);
-      setSoundEnabled(true);
-      toast.success(t("notifications.soundEnabled"));
-    } catch (error) {
-      console.warn("Could not enable staff notification sounds.", error);
-      toast.error(t("notifications.soundError"));
-    }
+    setSoundEnabled(true);
+    setSoundReady(true);
+    playNotificationAlarm(soundVolume);
+    toast.success(t("notifications.soundEnabled"));
   }
 
   async function testSoundAlerts() {
-    const context = audioContextRef.current;
-    if (!context || context.state === "closed") {
-      await enableSoundAlerts();
-      return;
+    if (!isNotificationAudioReady()) {
+      const ready = await unlockNotificationAudio();
+      if (!ready) {
+        toast.error(t("notifications.soundError"));
+        return;
+      }
+      setSoundReady(true);
     }
 
-    try {
-      await context.resume();
-      playNotificationAlarm(context, soundVolume);
-    } catch (error) {
-      console.warn("Could not test the staff notification sound.", error);
+    if (!playNotificationAlarm(soundVolume)) {
       toast.error(t("notifications.soundError"));
     }
   }
 
   function disableSoundAlerts() {
     setSoundEnabled(false);
-    const context = audioContextRef.current;
-    if (context && context.state !== "closed") void context.suspend();
   }
 
   async function enableDesktopNotifications() {
@@ -335,6 +335,9 @@ export function StaffNotifications() {
           </div>
           {soundEnabled ? (
             <>
+              {!soundReady ? (
+                <p className="text-xs text-muted-foreground">{t("notifications.soundActivationHint")}</p>
+              ) : null}
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" className="flex-1" onClick={() => void testSoundAlerts()}>
                   <Volume2 />{t("notifications.testSound")}
@@ -372,7 +375,7 @@ export function StaffNotifications() {
             <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
           ) : notificationsQuery.isError ? (
             <div className="space-y-2 px-4 py-6 text-center">
-              <p className="text-sm text-destructive">{t("common.error")}</p>
+              <p className="text-sm text-destructive">{notificationTableMissing ? t("notifications.databaseNotReady") : t("common.error")}</p>
               <Button variant="outline" size="sm" onClick={() => void notificationsQuery.refetch()}>
                 {t("common.retry")}
               </Button>
