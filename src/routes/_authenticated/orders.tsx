@@ -177,13 +177,18 @@ function OrdersPage() {
       const lines = draftLines.filter((x) => x.menuId);
       if (!lines.length) throw new Error(t("orders.atLeastOneItem"));
       if (lines.some((x) => !Number.isSafeInteger(Number(x.qty)) || Number(x.qty) < 1)) throw new Error(t("orders.invalidQuantity"));
-      const orderResult = await db.from("orders").insert({ restaurant_id: restaurantId, dining_table_id: tableId, created_by: staff.userId, notes: orderNotes.trim() || null }).select("id").single();
-      if (orderResult.error) throw orderResult.error;
-      const id = String(orderResult.data.id);
-      const itemResult = await db.from("order_items").insert(lines.map((x) => ({ order_id: id, restaurant_id: restaurantId, menu_item_id: x.menuId, quantity: Number(x.qty), notes: x.notes.trim() || null })));
-      if (itemResult.error) return { id, warning: true };
-      const statusResult = await db.from("orders").update({ status: "awaiting_payment" }).eq("id", id).eq("restaurant_id", restaurantId);
-      return { id, warning: Boolean(statusResult.error) };
+      const { data, error } = await db.rpc("create_waiter_order", {
+        _dining_table_id: tableId,
+        _notes: orderNotes.trim() || null,
+        _items: lines.map((line) => ({
+          menu_item_id: line.menuId,
+          quantity: Number(line.qty),
+          notes: line.notes.trim() || null,
+        })),
+      });
+      if (error) throw error;
+      if (!data) throw new Error(t("common.error"));
+      return { id: String(data) };
     },
     onSuccess: async (result) => {
       await qc.invalidateQueries({ queryKey: ordersKey });
@@ -192,7 +197,7 @@ function OrdersPage() {
       setSelectedId(result.id);
       setTableId(""); setOrderNotes("");
       setDraftLines([{ id: 1, menuId: "", qty: "1", notes: "" }]); setNextLineId(2);
-      toast[result.warning ? "error" : "success"](result.warning ? t("orders.createdNeedsAttention") : t("orders.created"));
+      toast.success(t("orders.created"));
     },
     onError: (error: Error) => toast.error(error.message || t("common.error")),
   });
