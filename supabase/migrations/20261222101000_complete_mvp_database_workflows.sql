@@ -515,16 +515,10 @@ FOR EACH ROW EXECUTE FUNCTION public.refunds_after_status_change();
 
 -- Recompute existing orders once so legacy refund rows (now Pending) do not
 -- continue to be counted as completed refunds.
-DO $
-DECLARE
-  _order_id uuid;
-BEGIN
-  FOR _order_id IN SELECT DISTINCT order_id FROM public.refunds
-  LOOP
-    PERFORM public.recompute_order_payment_status(_order_id);
-  END LOOP;
-END
-$;
+SELECT public.recompute_order_payment_status(o.id)
+  FROM public.orders o
+  JOIN (SELECT DISTINCT order_id FROM public.refunds) r
+    ON r.order_id = o.id;
 
 GRANT UPDATE ON public.refunds TO authenticated;
 DROP POLICY IF EXISTS "Owners finalize pending refunds" ON public.refunds;
