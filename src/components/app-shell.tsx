@@ -136,7 +136,7 @@ export function AppShell() {
           <p className="truncate text-sm font-medium text-foreground">{staff.restaurant.name}</p>
           <LanguageToggle onChange={(lang) => void saveLanguage(lang)} />
         </header>
-        <main className="mx-auto flex w-full max-w-7xl flex-1 px-4 py-5 md:px-7 md:py-7">
+        <main className="mx-auto flex min-w-0 w-full max-w-7xl flex-1 flex-col px-3 py-4 sm:px-5 sm:py-6 lg:px-7 lg:py-7">
           <Outlet />
         </main>
       </SidebarInset>
