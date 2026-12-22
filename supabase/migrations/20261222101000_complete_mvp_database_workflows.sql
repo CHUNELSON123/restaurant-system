@@ -510,7 +510,7 @@ FOR EACH ROW EXECUTE FUNCTION public.refunds_update_guard();
 
 DROP TRIGGER IF EXISTS refunds_after_status_change ON public.refunds;
 CREATE TRIGGER refunds_after_status_change
-AFTER UPDATE OF status ON public.refunds
+AFTER INSERT OR UPDATE OF status ON public.refunds
 FOR EACH ROW EXECUTE FUNCTION public.refunds_after_status_change();
 
 GRANT UPDATE ON public.refunds TO authenticated;
